@@ -114,6 +114,18 @@ try {
   const health = await api(app, "/api/health");
   report.sources = health.sources.map(({ label, ok, failed, avgMs, lastError }) => ({ label, ok, failed, avgMs, lastError }));
   assert.equal(health.database.integrity, "ok");
+  for (const x of report.articles) console.log(`    ${x.topic} | ${x.study} | ${x.verdict} | PMID ${x.id.slice(5)} | ${x.title} (${x.journal})`);
+  for (const x of report.sources)
+    console.log(`    ${x.label} : ${x.ok} réponse(s), ${x.failed} échec(s), ${x.avgMs ?? "—"} ms${x.lastError ? `, ${x.lastError}` : ""}`);
+  const radar = (await api(app, "/api/radar?days=365&limit=400")).publications;
+  const outcomes = Object.entries(Object.groupBy(radar, (x) => x.outcome)).map(([k, v]) => `${k} ${v.length}`);
+  const atlas = await api(app, "/api/atlas/entities?limit=200");
+  console.log(
+    `    décisions : ${outcomes.join(", ")} ; atlas : ${atlas.entities
+      .filter((x) => x.type !== "publication" && x.type !== "researcher")
+      .map((x) => `${x.label} (${x.type}, ${x.status})`)
+      .join(", ")}`,
+  );
 
   // Quinze vues, trois langues.
   await go(app, "settings");
