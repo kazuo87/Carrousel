@@ -65,7 +65,11 @@ test("données : dossier utilisateur séparé, version portable seulement si ell
   assert.equal(resolveUserData(base).dir, path.join(t.dir, "AppData"));
   fs.writeFileSync(path.join(t.dir, "portable.txt"), "");
   assert.equal(resolveUserData(base).dir, path.join(t.dir, "GenesisData"));
-  assert.equal(resolveUserData({ ...base, exePath: "/tmp/x/app.exe", env: { PORTABLE_EXECUTABLE_DIR: t.dir } }).dir, path.join(t.dir, "GenesisData"), "exécutable en un seul fichier");
+  assert.equal(
+    resolveUserData({ ...base, exePath: "/tmp/x/app.exe", env: { PORTABLE_EXECUTABLE_DIR: t.dir } }).dir,
+    path.join(t.dir, "GenesisData"),
+    "exécutable en un seul fichier",
+  );
   await t.cleanup();
 });
 

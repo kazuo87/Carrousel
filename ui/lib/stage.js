@@ -70,6 +70,7 @@ export class Stage {
   show(view, civ = null) {
     if (this.scene.view === view && this.scene.civ === civ) return;
     this.scene = { view, civ };
+    this.active = performance.now();
     this.fieldTarget = (FIELDS[civ] ?? FIELDS.genesis).map(rgb);
     this.layout();
   }
@@ -138,7 +139,6 @@ export class Stage {
     }
     this.onLayout?.(home);
     this.settling = true;
-    this.active = performance.now();
     this.wake();
   }
 

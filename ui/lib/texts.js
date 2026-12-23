@@ -273,6 +273,7 @@ export const TEXTS = {
   "issue.number-rounded": ["nombre arrondi", "rounded number", "رقم مقرّب"],
   "issue.number-absent": ["nombre absent de la source", "number missing from the source", "رقم غائب عن المصدر"],
   "issue.unit-mismatch": ["unité différente de la source", "unit differs from the source", "الوحدة تخالف المصدر"],
+  "issue.unit-missing": ["dose sans unité reconnue", "dose without a recognised unit", "جرعة دون وحدة معروفة"],
   "issue.preclinical-undisclosed": ["le caractère préclinique n'est pas dit", "the preclinical nature is not stated", "لم يُذكر أن الدراسة قبل سريرية"],
   "issue.overclaim": ["formulation excessive", "overstatement", "صياغة مبالغ فيها"],
   "issue.medical-advice": ["conseil adressé au patient", "advice aimed at patients", "نصيحة موجهة إلى المريض"],

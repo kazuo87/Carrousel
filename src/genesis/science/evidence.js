@@ -90,7 +90,8 @@ export function verifyArticle({ record, canonical, content, study, claims, drugs
       if (status === "rounded") {
         rounded += 1;
         add("minor", "number-rounded", lang, { value: n.raw, excerpt });
-      } else if (status === "unit") add("critical", "unit-mismatch", lang, { value: `${n.raw} ${n.unit}`, excerpt });
+      } else if (status === "bare") add("major", "unit-missing", lang, { value: n.raw, excerpt });
+      else if (status === "unit") add("critical", "unit-mismatch", lang, { value: `${n.raw} ${n.unit}`, excerpt });
       else if (status === "absent" && !trivial) add("critical", "number-absent", lang, { value: n.unit ? `${n.raw} ${n.unit}` : n.raw, excerpt });
     }
     stats.numbers[lang] = { checked, rounded };

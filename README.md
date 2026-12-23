@@ -2,7 +2,7 @@
 
 Application Windows de veille scientifique pharmaceutique. Huit « civilisations » de bots et d'agents IA lisent PubMed, classent les publications, vérifient les preuves, rédigent en français, anglais et arabe, illustrent et mémorisent.
 
-![Accueil](docs/captures/genesis-fr.png)
+![Accueil](docs/captures/genesis-fr.jpg)
 
 ## Installer
 

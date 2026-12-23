@@ -47,6 +47,23 @@ Entièrement par règles, sans IA :
 
 Un point bloquant entraîne une seule reprise, puis la revue humaine. Une rétractation, trouvée par PubMed, Europe PMC ou Crossref, écarte la notice. Les articles déjà publiés sont recontrôlés chaque jour et retirés du carrousel si leur étude est rétractée.
 
+### Essai par injection d'erreurs
+
+Trois articles fidèles, écrits à la main en français, anglais et arabe à partir de trois résumés, puis volontairement faussés (`test/genesis/injection.test.js`).
+
+| Mesure | Résultat |
+|---|---|
+| Articles fidèles bloqués à tort | 0 sur 3, en trois langues |
+| Erreurs repérées | 27 sur 27 : neuf familles dans chacune des trois langues |
+| Caractère préclinique caché | 3 sur 3 |
+| Dose sans unité ou dans une unité inconnue | 3 sur 3 |
+
+Les neuf familles : nombre modifié, pourcentage modifié, virgule déplacée, unité de durée, unité de dose, effectif, molécule remplacée, nombre inventé, second nombre d'une paire.
+
+Cet essai a révélé deux failles en arabe, corrigées depuis : l'abréviation du gramme n'était pas reconnue (300 mg devenu 300 g passait), et un nombre précédé de « و » échappait au contrôle.
+
+L'échantillon est petit et écrit par la même personne que les règles. La part d'articles réels bloqués à tort n'est pas connue : elle demande une clé Anthropic et une relecture de quelques dizaines d'articles. Tout article bloqué reste consultable et publiable dans « Conseil ».
+
 Limites : ces règles ne détectent pas une phrase fausse sans chiffre ni molécule. La relecture critique par un second passage IA, en option, cherche ce type d'erreur. Elle est désactivée par défaut car elle coûte plus cher.
 
 ## Dates et identifiants

@@ -55,8 +55,8 @@ const TARGETS = [
   ["TROP2", /\bTROP-?2\b/i, "TACSTD2"],
   ["Nectin-4", /\bnectin-?4\b/i, "NECTIN4"],
   ["CGRP", /\bCGRP\b/i, "CALCA"],
-  ["Amyloïde-β", /\bamyloid[- ](?:β|beta)\b/i, "APP"],
-  ["Neprilysine", /\bneprilysin\b/i, "MME"],
+  ["Amyloid-β", /\bamyloid[- ](?:β|beta)\b/i, "APP"],
+  ["Neprilysin", /\bneprilysin\b/i, "MME"],
 ];
 
 const TITLECASE = (s) => (/[A-Z]{2}|\d/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1).toLowerCase());

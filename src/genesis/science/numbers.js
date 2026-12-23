@@ -22,7 +22,7 @@ export function normalizeText(text) {
 /** Unités reconnues, ramenées à un code commun aux trois langues. */
 const UNITS = [
   ["%", "%|percent(?:age points?)?|per cent|pour ?cent|points? de pourcentage|بالمئة|بالمائة|في المئة|في المائة|نقطة مئوية"],
-  ["mg/kg", "mg\\/kg|mg kg⁻¹|ملغ\\/كغ|مجم\\/كجم"],
+  ["mg/kg", "mg\\/kg|mg kg⁻¹|(?:ملغ|ملغم|مجم|ملجم)\\/(?:كغ|كلغ|كجم)"],
   ["mg/dL", "mg\\/dl"],
   ["mmol/mol", "mmol\\/mol"],
   ["mmol/L", "mmol\\/l"],
@@ -31,12 +31,12 @@ const UNITS = [
   ["µg/mL", "[µμ]g\\/ml"],
   ["mg/mL", "mg\\/ml"],
   ["µg/kg", "[µμ]g\\/kg"],
-  ["µg", "[µμ]g|mcg|micrograms?|microgrammes?|ميكروغرام"],
-  ["mg", "mg|milligrams?|milligrammes?|ملغ|ملغم|مجم|ملليغرام|مليغرام"],
-  ["kg", "kg|kilograms?|kilogrammes?|كغ|كجم|كيلوغرام"],
-  ["ng", "ng|nanograms?"],
-  ["g", "g|grams?|grammes?|غرام"],
-  ["mL", "ml|milliliters?|millilitres?|مل|ملليلتر"],
+  ["µg", "[µμ]g|mcg|micrograms?|microgrammes?|مكغ|مكجم|م[اي]?يكرو ?[غج]رام"],
+  ["mg", "mg|milligrams?|milligrammes?|ملغ|ملغم|مجم|ملجم|م[ي]?ل[لي]? ?ي? ?[غج]رام(?:ًا|ا|ات)?"],
+  ["kg", "kg|kilograms?|kilogrammes?|كغ|كغم|كلغ|كجم|كيلو ?[غج]رام(?:ًا|ا|ات)?"],
+  ["ng", "ng|nanograms?|nanogrammes?|نانو ?[غج]رام"],
+  ["g", "g|grams?|grammes?|غ|غم|جم|[غج]رام(?:ًا|ا|ات)?"],
+  ["mL", "ml|milliliters?|millilitres?|مل|مي?لل?ي? ?لتر"],
   ["L", "l|liters?|litres?|لتر"],
   ["nM", "nm|nanomolaires?|نانومولار"],
   ["µM", "[µμ]m"],
@@ -124,7 +124,8 @@ export function extractNumbers(input, lang = "en") {
     let end = start + m[0].length;
     const before = text.slice(Math.max(0, start - 2), start);
     // Partie d'un identifiant : lettre collée, ou lettre puis trait d'union (GLP-1, IL-6). « p=0.05 » reste un nombre.
-    if (/[\p{L}_]$/u.test(before) || (/\p{L}[-–]$/u.test(before) && !/^\d+[.,]\d/.test(m[0]))) continue;
+    // En arabe, une conjonction ou une préposition se colle au nombre (« و83.6% ») : ce n'est pas un identifiant.
+    if (/[\p{Script=Latin}\p{Script=Greek}_]$/u.test(before) || (/[\p{Script=Latin}\p{Script=Greek}][-–]$/u.test(before) && !/^\d+[.,]\d/.test(m[0]))) continue;
     if (/^\p{Lu}/u.test(text.slice(end, end + 1)) && !/^(?:[KMG]?[gLM]|°|C\b)/.test(text.slice(end, end + 2)) && /^\p{L}\d/u.test(text.slice(end, end + 2)))
       continue;
     let { value, decimals } = parseNumeral(m[0], lang);
@@ -153,7 +154,9 @@ export function extractNumbers(input, lang = "en") {
   for (let i = out.length - 2; i >= 0; i--) {
     if (out[i].unit) continue;
     const between = text.slice(out[i].index + out[i].raw.length, out[i + 1].index);
-    if (/^\s*(?:[-–—]|to|and|or|à|et|ou|إلى|و|vs\.?|versus|مقابل|contre)\s*(?:de\s*)?$/iu.test(between)) out[i].unit = out[i + 1].unit;
+    if (/^\s*[,،]?\s*(?:[-–—]|to|and|or|à|et|ou|إلى|و|أو|vs\.?|versus|مقابل|contre)\s*(?:de\s*)?$/iu.test(between)) out[i].unit = out[i + 1].unit;
+    // « 5, 10 et 15 mg »
+    else if (/^\s*[,،]\s*$/u.test(between) && out[i].value < 1900) out[i].unit = out[i + 1].unit;
   }
   return out;
 }
@@ -176,6 +179,9 @@ export function wordNumbers(text) {
 
 const near = (a, b) => Math.abs(a - b) <= Math.max(1e-12, Math.abs(b) * 1e-9);
 
+/** Unités de dose : les perdre en route change le sens d'une phrase. */
+const DOSE = new Set(["mg/kg", "µg/kg", "mg", "µg", "g", "kg", "ng", "mL", "mg/mL", "µg/mL", "ng/mL"]);
+
 /** Ensemble des grandeurs présentes dans la source, interrogeable par valeur et unité. */
 export class NumberIndex {
   constructor(sources, lang = "en") {
@@ -183,11 +189,12 @@ export class NumberIndex {
     this.words = new Set(sources.flatMap((s) => [...wordNumbers(s)]));
   }
 
-  /** @returns {"exact"|"rounded"|"unit"|"absent"} */
+  /** @returns {"exact"|"rounded"|"unit"|"bare"|"absent"} « bare » : dose dont l'unité manque ou n'est pas reconnue */
   lookup({ value, decimals, unit }) {
     const same = this.items.filter((n) => near(n.value, value));
     if (same.length) {
       const units = new Set(same.map((n) => n.unit).filter(Boolean));
+      if (!unit && same.every((n) => DOSE.has(n.unit))) return "bare";
       return unit && units.size && !units.has(unit) && !same.some((n) => !n.unit) ? "unit" : "exact";
     }
     if (this.words.has(value)) return "exact";

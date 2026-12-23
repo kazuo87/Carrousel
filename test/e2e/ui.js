@@ -270,6 +270,30 @@ try {
   assert.equal(await page.evaluate(() => window.__x), undefined);
   ok("texte hostile neutralisé");
 
+  // Repos : la relecture périodique de l'état ne doit pas réveiller la scène.
+  await go("genesis");
+  await page.reload();
+  await page.waitForTimeout(1200);
+  const drawn = await page.evaluate(async () => {
+    const { app } = await import("/lib/app.js");
+    app.stage.active = performance.now() - 60_000; // comme après une minute sans geste ni événement
+    await new Promise((r) => setTimeout(r, 1500));
+    let frames = 0;
+    const draw = app.stage.draw.bind(app.stage);
+    app.stage.draw = (dt) => {
+      frames++;
+      draw(dt);
+    };
+    await new Promise((r) => setTimeout(r, 1000));
+    const idle = frames;
+    await app.reload();
+    await new Promise((r) => setTimeout(r, 2500));
+    return [idle, frames];
+  });
+  assert.equal(drawn[0], 0, "aucune image dessinée au repos");
+  assert.ok(drawn[1] < 40, `${drawn[1]} images après une relecture de l'état`);
+  ok("scène endormie au repos", `0 image par seconde, ${drawn[1]} à la relecture de l'état`);
+
   // 8. Mouvement réduit : la scène ne tourne plus.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await go("genesis");
