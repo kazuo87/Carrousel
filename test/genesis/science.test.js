@@ -1,0 +1,137 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { extractNumbers, NumberIndex, normalizeText } from "../../src/genesis/science/numbers.js";
+import { classifyStudy, findComparisons, retractionStatus, sampleSize } from "../../src/genesis/science/study.js";
+import { extractEntities, drugKey } from "../../src/genesis/science/entities.js";
+import { verifyArticle, verifyClaims } from "../../src/genesis/science/evidence.js";
+import { rankAll, rankRecord, buildSimilarity } from "../../src/genesis/science/ranking.js";
+import { TOPICS } from "../../src/topics.js";
+import { recordByPmid, records, NOW } from "../helpers.js";
+
+const topic = (id) => TOPICS.find((t) => t.id === id);
+const nums = (t, l) => extractNumbers(t, l).map((n) => [n.value, n.unit]);
+
+test("nombres : français, anglais, arabe, exposants, intervalles", () => {
+  assert.deepEqual(nums("84,1 % et 83,6 % de 1 526 patients sur 52 semaines", "fr"), [[84.1, "%"], [83.6, "%"], [1526, null], [52, "week"]]);
+  assert.deepEqual(nums("84.1% and 83.6% of 1,526 patients over 52 weeks", "en"), [[84.1, "%"], [83.6, "%"], [1526, null], [52, "week"]]);
+  assert.deepEqual(nums("٨٤٫١٪ من 1,526 مريضًا خلال ٥٢ أسبوعًا", "ar"), [[84.1, "%"], [1526, null], [52, "week"]]);
+  assert.deepEqual(nums("10⁶ CFU/mL", "en").map((n) => n[0]), [1_000_000]);
+  assert.ok(Math.abs(nums("IC50 = 3 × 10⁻⁹ M", "en")[0][0] - 3e-9) < 1e-20);
+  assert.deepEqual(nums("5–10 mg", "en"), [[5, "mg"], [10, "mg"]]);
+  assert.equal(normalizeText("٣٫٥"), "3.5");
+});
+
+test("nombres : les noms de molécules et d'échelles ne sont pas des mesures", () => {
+  assert.deepEqual(nums("GLP-1, DAS28-CRP, HbA1c, IL-6, SP-114, NCT01234567", "en"), []);
+});
+
+test("index de nombres : exact, arrondi, unité fausse, absent", () => {
+  const ix = new NumberIndex(["84.1% of 1,526 patients in two groups over 52 weeks, 10⁶ CFU"]);
+  assert.equal(ix.lookup({ value: 84.1, decimals: 1, unit: "%" }), "exact");
+  assert.equal(ix.lookup({ value: 84, decimals: 0, unit: "%" }), "rounded");
+  assert.equal(ix.lookup({ value: 52, decimals: 0, unit: "month" }), "unit");
+  assert.equal(ix.lookup({ value: 2, decimals: 0, unit: null }), "exact");
+  assert.equal(ix.lookup({ value: 106, decimals: 0, unit: null }), "absent");
+});
+
+test("type d'étude, rétractation, échantillon", () => {
+  assert.equal(classifyStudy(recordByPmid("40000001")).type, "rct");
+  assert.equal(classifyStudy(recordByPmid("40000002")).class, "preclinical");
+  assert.equal(retractionStatus({ corrections: [{ type: "RetractionIn" }] }), "retracted");
+  assert.equal(retractionStatus({ publicationTypes: ["Retracted Publication"] }), "retracted");
+  assert.equal(retractionStatus({ corrections: [{ type: "ExpressionOfConcernIn" }] }), "concern");
+  assert.equal(retractionStatus({ corrections: [{ type: "CommentIn" }] }), "none");
+  assert.equal(sampleSize(recordByPmid("40000001").abstract).value, 526);
+  assert.equal(sampleSize(recordByPmid("40000004").abstract).value, 612);
+});
+
+test("comparaisons : citées mot pour mot, jamais entre unités différentes", () => {
+  const abstract = recordByPmid("40000004").abstract;
+  const found = findComparisons(abstract);
+  assert.deepEqual(found.map((c) => c.values), [[11.8, 7.9], [32, 9]]);
+  for (const c of found) assert.ok(abstract.includes(c.quote));
+  assert.deepEqual(findComparisons(recordByPmid("40000002").abstract), []);
+});
+
+test("entités : indexation vérifiée, dénomination seule proposée", () => {
+  const { entities, relations } = extractEntities({
+    ...recordByPmid("40000001"),
+    meshHeadings: [{ name: "Adalimumab", id: "D1", qualifiers: ["therapeutic use"] }, { name: "Arthritis, Rheumatoid", id: "D2", qualifiers: ["drug therapy"] }, { name: "Humans", id: "D3", qualifiers: [] }],
+  });
+  const get = (id) => entities.find((e) => e.id === id);
+  assert.equal(get("drug:adalimumab").status, "verified");
+  assert.equal(get("disease:arthritis-rheumatoid").status, "verified");
+  assert.equal(get("drug:humans"), undefined);
+  assert.equal(relations.find((r) => r.type === "studied-in").status, "proposed", "une cooccurrence n'est pas une efficacité démontrée");
+  assert.ok(relations.every((r) => r.source && r.status));
+  assert.equal(extractEntities(recordByPmid("40000004")).entities.find((e) => e.id === "drug:zoldonrasib").status, "proposed");
+  assert.equal(drugKey("sémaglutide"), drugKey("semaglutide"));
+  assert.equal(drugKey("metformine"), drugKey("Metformin"));
+});
+
+const record = recordByPmid("40000001");
+const claims = [
+  { kind: "result", statement: "ACR20 response was maintained in 84.1% and 83.6% of patients.", quote: "ACR20 response at week 52 was maintained in 84.1% and 83.6% of patients, respectively." },
+];
+const version = (o = {}) => ({ title: "Adalimumab", dek: "", summary: "", sections: [], keyPoints: [], ...o });
+const verify = (content, extra = {}) => verifyArticle({ record, study: classifyStudy(record), claims: verifyClaims(claims, record), content, ...extra });
+const codes = (r) => r.issues.map((i) => i.code);
+
+test("preuves : une affirmation fidèle est soutenue, une citation inventée ou un chiffre modifié non", () => {
+  assert.equal(verifyClaims(claims, record)[0].support, "supported");
+  assert.equal(verifyClaims([{ ...claims[0], quote: "ACR20 response improved in all patients." }], record)[0].support, "unsupported");
+  assert.equal(verifyClaims([{ ...claims[0], statement: "ACR20 response was maintained in 94.1% of patients." }], record)[0].support, "contradicted");
+});
+
+test("preuves : article fidèle dans trois langues", () => {
+  const r = verify({
+    fr: version({ summary: "Chez 526 adultes, la réponse ACR20 à 52 semaines était de 84,1 % contre 83,6 % avec l'adalimumab." }),
+    en: version({ summary: "In 526 adults, ACR20 response at 52 weeks was 84.1% versus 83.6% with adalimumab." }),
+    ar: version({ summary: "لدى 526 بالغًا، بلغت استجابة ACR20 بعد 52 أسبوعًا 84.1% مقابل 83.6% مع adalimumab." }),
+  }, { drugs: ["Adalimumab"] });
+  assert.equal(r.verdict, "verified", JSON.stringify(r.issues));
+});
+
+test("preuves : chiffre inventé, unité fausse, identifiant inventé, médicament oublié", () => {
+  assert.deepEqual([verify({ fr: version({ summary: "Réponse chez 91 % des patients." }) }).verdict, codes(verify({ fr: version({ summary: "Réponse chez 91 % des patients." }) }))], ["blocked", ["number-absent"]]);
+  assert.deepEqual(codes(verify({ en: version({ summary: "over 52 months" }) })), ["unit-mismatch"]);
+  assert.deepEqual(codes(verify({ en: version({ summary: "Trial NCT99999999" }) })), ["identifier-absent"]);
+  assert.deepEqual(codes(verify({ fr: version({ title: "Étude" }) }, { drugs: ["Adalimumab"] })), ["drug-missing"]);
+});
+
+test("preuves : étude animale non signalée, résultat nul masqué, rétractation", () => {
+  const mice = recordByPmid("40000002");
+  const base = { record: mice, study: classifyStudy(mice), claims: [] };
+  assert.equal(verifyArticle({ ...base, content: { fr: version({ summary: "Un peptide améliore la glycémie des patients." }) } }).verdict, "blocked");
+  assert.equal(verifyArticle({ ...base, content: { fr: version({ summary: "Chez la souris, un peptide améliore la glycémie." }) } }).verdict, "verified");
+  const nul = { ...record, abstract: `${record.abstract} The drug did not improve survival.` };
+  assert.ok(codes(verifyArticle({ record: nul, study: null, claims: [], content: { fr: version({ summary: "Le traitement améliore la survie." }) } })).includes("null-result-hidden"));
+  assert.equal(verify({ fr: version() }, { retraction: "retracted" }).verdict, "blocked");
+});
+
+test("preuves : les langues qui ne disent pas la même chose sont signalées", () => {
+  const r = verify({ fr: version({ summary: "526 adultes, 52 semaines, 84,1 %, 83,6 %, 61,2 %, 60,5 %" }), en: version({ summary: "526 adults" }) });
+  assert.ok(r.issues.some((i) => i.code === "language-gap" && i.lang === "en" && i.severity === "major"));
+});
+
+test("classement : raisons par critère, hors sujet et erratum écartés", () => {
+  const ranked = rankAll(records(), topic("biosimilaires"), { now: NOW });
+  assert.equal(ranked[0].record.pmid, "40000001");
+  assert.ok(ranked[0].accepted && ranked[0].total > 0.6, `note ${ranked[0].total}`);
+  for (const c of Object.values(ranked[0].criteria)) assert.ok(c.score >= 0 && c.score <= 1 && Array.isArray(c.reasons));
+  assert.equal(ranked.find((r) => r.record.pmid === "40000003").exclusion, "erratum");
+  assert.equal(ranked.find((r) => r.record.pmid === "40000002").exclusion, "off-topic");
+});
+
+test("classement : une étude préclinique pertinente reste admissible", () => {
+  const r = rankRecord(recordByPmid("40000002"), topic("peptides"), { now: NOW });
+  assert.ok(r.accepted, JSON.stringify(r));
+  assert.equal(r.study.class, "preclinical");
+});
+
+test("classement : un quasi-doublon de l'archive est refusé", () => {
+  const known = recordByPmid("40000001");
+  const similarity = buildSimilarity([{ id: "pmid-1", title: known.title, abstract: known.abstract }, ...records().slice(1).map((r) => ({ id: `pmid-${r.pmid}`, title: r.title, abstract: r.abstract }))]);
+  const r = rankRecord({ ...known, pmid: "9" }, topic("biosimilaires"), { now: NOW, similarity });
+  assert.equal(r.exclusion, "duplicate");
+});

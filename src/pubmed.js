@@ -152,9 +152,9 @@ const parser = new XMLParser({
   textNodeName: "#text",
   // Les titres, résumés et mots-clés peuvent contenir du balisage (<i>, <sup>…) : on garde le XML
   // brut de ces nœuds puis on retire les balises nous-mêmes.
-  stopNodes: ["*.ArticleTitle", "*.AbstractText", "*.CopyrightInformation", "*.Keyword"],
+  stopNodes: ["*.ArticleTitle", "*.AbstractText", "*.CopyrightInformation", "*.Keyword", "*.Affiliation", "*.CollectiveName", "*.RefSource"],
   isArray: (name) =>
-    ["PubmedArticle", "AbstractText", "Author", "ArticleId", "PublicationType", "MeshHeading", "Keyword", "KeywordList", "PubMedPubDate", "ELocationID"].includes(name),
+    ["PubmedArticle", "AbstractText", "Author", "ArticleId", "PublicationType", "MeshHeading", "Keyword", "KeywordList", "PubMedPubDate", "ELocationID", "Chemical", "DataBank", "AccessionNumber", "CommentsCorrections", "AffiliationInfo", "QualifierName", "Identifier"].includes(name),
   processEntities: true,
   htmlEntities: true,
   trimValues: true,
@@ -162,11 +162,27 @@ const parser = new XMLParser({
 
 const asArray = (v) => (v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]);
 
-/** Retire le balisage XML/HTML et décode les entités courantes. */
+const SUPERSCRIPTS = { 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹", "+": "⁺", "-": "⁻", "−": "⁻", "–": "⁻" };
+
+/**
+ * Exposants : « 10<sup>6</sup> » doit rester 10⁶ et ne jamais devenir 106. Un exposant numérique est écrit en
+ * chiffres supérieurs Unicode, un appel de note ou une charge aussi ; tout autre contenu est noté ^(…).
+ */
+function superscript(content) {
+  const inner = content.replace(/<[^>]+>/g, "").trim();
+  if (!inner) return "";
+  if (/^[\d+\-−–]+$/.test(inner)) return [...inner].map((c) => SUPERSCRIPTS[c]).join("");
+  if (/^[a-z*†‡§]$/i.test(inner)) return "";
+  if (/^\d+(?:\s*[,–-]\s*\d+)+$/.test(inner)) return "";
+  return /^(?:®|™|TM|R|©)$/i.test(inner) ? "" : `^(${inner})`;
+}
+
+/** Retire le balisage XML/HTML et décode les entités courantes, sans altérer les exposants. */
 export function stripTags(input) {
   if (input === undefined || input === null) return "";
   const text = typeof input === "object" ? String(input["#text"] ?? "") : String(input);
   return text
+    .replace(/<sup\b[^>]*>([\s\S]*?)<\/sup>/gi, (_, content) => superscript(content))
     .replace(/<[^>]+>/g, "")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
@@ -222,15 +238,32 @@ function parseAbstract(abstractNode) {
 }
 
 function parseAuthors(authorList) {
+  return parseAuthorDetails(authorList).map((a) => a.name);
+}
+
+/** Auteurs avec affiliation et ORCID quand PubMed les fournit. */
+function parseAuthorDetails(authorList) {
   return asArray(authorList?.Author)
     .map((a) => {
-      const collective = textOf(a.CollectiveName);
-      if (collective) return collective;
+      const collective = stripTags(a.CollectiveName);
       const last = textOf(a.LastName);
       const fore = textOf(a.ForeName) || textOf(a.Initials);
-      return [fore, last].filter(Boolean).join(" ");
+      const orcid = asArray(a.Identifier).find((i) => attrOf(i, "Source") === "ORCID");
+      return {
+        name: collective || [fore, last].filter(Boolean).join(" "),
+        collective: Boolean(collective),
+        orcid: orcid ? textOf(orcid).replace(/^https?:\/\/orcid\.org\//, "") : "",
+        affiliations: asArray(a.AffiliationInfo).map((i) => stripTags(i.Affiliation)).filter(Boolean),
+      };
     })
-    .filter(Boolean);
+    .filter((a) => a.name);
+}
+
+/** Liens de correction : rétractation, expression de préoccupation, erratum. */
+function parseCorrections(list) {
+  return asArray(list?.CommentsCorrections)
+    .map((c) => ({ type: attrOf(c, "RefType") ?? "", pmid: textOf(c.PMID), reference: stripTags(c.RefSource) }))
+    .filter((c) => c.type);
 }
 
 /** Transforme un nœud <PubmedArticle> en objet « record ». */
@@ -258,9 +291,21 @@ export function recordFromNode(node) {
   }
 
   const { text: abstract, sections: abstractSections } = parseAbstract(article.Abstract);
-  const meshTerms = asArray(citation.MeshHeadingList?.MeshHeading)
-    .map((m) => textOf(m.DescriptorName))
-    .filter(Boolean);
+  const meshHeadings = asArray(citation.MeshHeadingList?.MeshHeading)
+    .map((m) => ({
+      name: textOf(m.DescriptorName),
+      id: attrOf(m.DescriptorName, "UI") ?? "",
+      major: attrOf(m.DescriptorName, "MajorTopicYN") === "Y" || asArray(m.QualifierName).some((q) => attrOf(q, "MajorTopicYN") === "Y"),
+      qualifiers: asArray(m.QualifierName).map(textOf).filter(Boolean),
+    }))
+    .filter((m) => m.name);
+  const meshTerms = meshHeadings.map((m) => m.name);
+  const chemicals = asArray(citation.ChemicalList?.Chemical)
+    .map((c) => ({ name: textOf(c.NameOfSubstance), id: attrOf(c.NameOfSubstance, "UI") ?? "", registry: textOf(c.RegistryNumber) }))
+    .filter((c) => c.name);
+  const dataBanks = asArray(article.DataBankList?.DataBank)
+    .flatMap((b) => asArray(b.AccessionNumberList?.AccessionNumber).map((n) => ({ bank: textOf(b.DataBankName), id: textOf(n) })))
+    .filter((b) => b.id);
   const keywords = asArray(citation.KeywordList)
     .flatMap((kl) => asArray(kl.Keyword))
     .map((k) => stripTags(k))
@@ -281,9 +326,14 @@ export function recordFromNode(node) {
     pubDate,
     entrezDate: history.entrez ?? history.pubmed ?? "",
     authors: parseAuthors(article.AuthorList),
+    authorDetails: parseAuthorDetails(article.AuthorList),
     language: asArray(article.Language).map(textOf)[0] ?? "",
     publicationTypes,
     meshTerms,
+    meshHeadings,
+    chemicals,
+    dataBanks,
+    corrections: parseCorrections(citation.CommentsCorrectionsList),
     keywords,
   };
 }

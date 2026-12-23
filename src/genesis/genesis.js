@@ -1,0 +1,257 @@
+/** Assemblage de Genesis : base, civilisations, moteur de missions, sources, IA, planification. */
+import fs from "node:fs";
+import path from "node:path";
+import { Database, json } from "../db/database.js";
+import { importLegacy, readLegacy } from "../db/import-legacy.js";
+import { PubMedClient } from "../pubmed.js";
+import { Scheduler } from "../scheduler.js";
+import { OpenAiImageProvider, SvgImageProvider } from "../generate/image.js";
+import { AiGateway } from "./ai/gateway.js";
+import { AnthropicProvider } from "./ai/anthropic.js";
+import { Archive } from "./archive.js";
+import { Atlas } from "./atlas.js";
+import { EventBus } from "./bus.js";
+import { CivilizationRegistry } from "./civilizations.js";
+import { MISSION_TYPES } from "./handlers.js";
+import { MissionEngine, PermanentError } from "./missions.js";
+import { Settings } from "./settings.js";
+import { createClients } from "./sources/clients.js";
+import { SourceHttp } from "./sources/http.js";
+import { Strategies } from "./strategies.js";
+import { Treasury } from "./treasury.js";
+
+const OPENAI_IMAGE_MODEL = "gpt-image-2.6-sunburst";
+const NETWORK_TOOLS = { "clinicaltrials.read": "clinicaltrials", "europepmc.read": "europepmc", "crossref.read": "crossref", "pubchem.read": "pubchem", "uniprot.read": "uniprot", "pdb.read": "pdb", "openfda.read": "openfda" };
+
+export class Genesis {
+  /**
+   * @param {object} options
+   * @param {string} options.dataDir
+   * @param {{anthropic?: string, openai?: string, ncbi?: string}} [options.secrets]
+   * @param {object} [options.settings]  Réglages imposés (essais)
+   * @param {object} [options.bases]     Adresses de remplacement des sources (essais)
+   */
+  static async open({ dataDir, secrets = {}, settings = {}, bases = {}, provider = new AnthropicProvider(), fetchImpl = globalThis.fetch, now = () => new Date(), gapScale = 1, file, importFrom = dataDir }) {
+    const g = new Genesis();
+    g.now = now;
+    g.dataDir = dataDir;
+    g.imagesDir = path.join(dataDir, "images");
+    fs.mkdirSync(g.imagesDir, { recursive: true });
+    g.db = await Database.open(file ?? path.join(dataDir, "genesis.db"));
+    g.bus = new EventBus(g.db, { now });
+    g.settings = new Settings(g.db, settings);
+    g.registry = new CivilizationRegistry({ db: g.db, bus: g.bus, now });
+    g.registry.seed();
+    g.archive = new Archive({ db: g.db, settings: g.settings, registry: g.registry, now });
+    g.atlas = new Atlas({ db: g.db, bus: g.bus, now });
+    g.strategies = new Strategies({ db: g.db, bus: g.bus, now });
+    g.strategies.seed();
+    g.treasury = new Treasury({ db: g.db, settings: g.settings, bus: g.bus, now });
+    g.http = new SourceHttp({ db: g.db, bus: g.bus, fetchImpl, bases, now, gapScale });
+    g.clients = createClients(g.http);
+    g.ai = new AiGateway({ db: g.db, treasury: g.treasury, settings: g.settings, bus: g.bus, provider, now });
+    g.pubmedOptions = { baseUrl: bases.pubmed ?? "https://eutils.ncbi.nlm.nih.gov/entrez/eutils", tool: "carrousel-genesis", timeoutMs: 20_000, fetchImpl };
+    g.gapScale = gapScale;
+    g.secrets = {};
+    g.setSecrets(secrets);
+    g.types = new Map(MISSION_TYPES.map((t) => [t.type, t]));
+    g.engine = new MissionEngine({ db: g.db, bus: g.bus, settings: g.settings, types: g.types, contextFor: (...a) => g.contextFor(...a), now });
+    g.recovered = { calls: g.treasury.recover(), missions: g.engine.recover() };
+    g.legacy = importFrom ? g.importFolder(importFrom) : { status: "absent" };
+    g.settings.onChange((changed) => g.onSettings(changed));
+    return g;
+  }
+
+  /* --------------------------------------------- Configuration --------------------------------------------- */
+
+  setSecrets({ anthropic, openai, ncbi } = {}) {
+    if (anthropic !== this.secrets.anthropic) this.ai.setKey(anthropic || null);
+    this.secrets = { anthropic, openai, ncbi };
+    this.buildClients();
+    // Les missions suspendues faute de clé repartent.
+    if (this.engine) this.engine.release(["credentials"]);
+  }
+
+  buildClients() {
+    this.pubmed = new PubMedClient({ ...this.pubmedOptions, apiKey: this.secrets.ncbi || "", email: this.settings.get("ncbiEmail") });
+    this.pubmed.minGapMs *= this.gapScale;
+    this.images = { svg: new SvgImageProvider({ imagesDir: this.imagesDir }), external: this.secrets.openai ? new OpenAiImageProvider({ imagesDir: this.imagesDir, apiKey: this.secrets.openai, model: OPENAI_IMAGE_MODEL }) : null };
+  }
+
+  onSettings(changed) {
+    const any = (...keys) => keys.some((k) => changed.includes(k));
+    if (any("ncbiEmail")) this.buildClients();
+    if (any("dailyBudgetUsd", "monthlyBudgetUsd")) this.engine.release(["budget"]);
+    if (any("maxPerTopicPerDay", "timeZone")) this.engine.release(["quota"]);
+    if (any("aiEnabled")) this.engine.release(["credentials"]);
+    if (any("intervalMinutes", "autoRun") && this.scheduler) this.schedule();
+    this.engine.wake();
+    this.bus.emit("settings.changed", { civilizationId: "council", payload: { keys: changed } });
+  }
+
+  importFolder(dir) {
+    const legacy = readLegacy(dir);
+    const result = importLegacy(this.db, legacy, { imagesDir: this.imagesDir, timeZone: this.settings.get("timeZone"), now: this.now });
+    if (result.status === "importé") this.bus.emit("archive.imported", { civilizationId: "mnemosyne", payload: result.totals });
+    return result;
+  }
+
+  /* ------------------------------------------- Contexte des missions ------------------------------------------- */
+
+  kv(key, value) {
+    if (value === undefined) return json.parse(this.db.get("SELECT value FROM kv WHERE key = ?", key)?.value);
+    this.db.run("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, json.text(value));
+    return value;
+  }
+
+  contextFor(mission, type, signal) {
+    let acting = mission.agentId;
+    const { archive, atlas, settings, strategies, engine, registry } = this;
+    const civilizationId = mission.civilizationId;
+    const ctx = {
+      mission, inputs: mission.inputs, signal, db: this.db, settings, archive, atlas, strategies, images: { external: Boolean(this.images.external) }, ai: { usable: this.ai.usable }, now: this.now, stash: {},
+      kv: (k, v) => this.kv(k, v),
+      get agentId() { return acting; },
+      /** Un bot remplace un agent IA : ses propres droits s'appliquent, et c'est lui qui est inscrit au résultat. */
+      actAs: (agentId) => { acting = agentId; engine.log(mission.id, "agent", { agentId }); },
+      use: async (tool, ...args) => {
+        if (!registry.allows(acting, tool)) throw new PermanentError(`outil refusé à ${acting} : ${tool}`);
+        engine.log(mission.id, "outil", { tool });
+        return this.tool(tool, args, { mission, signal });
+      },
+      topic: () => {
+        const t = archive.topic(mission.inputs.topicId);
+        if (!t) throw new PermanentError(`sujet inconnu : ${mission.inputs.topicId}`);
+        return t;
+      },
+      record: () => {
+        const p = archive.publication(mission.inputs.pmid);
+        if (!p) throw new PermanentError(`publication inconnue : ${mission.inputs.pmid}`);
+        return p.record;
+      },
+      resultOf: (id) => {
+        const r = json.parse(this.db.get("SELECT result FROM missions WHERE id = ? AND state = 'COMPLETED'", id)?.result);
+        if (!r) throw new PermanentError(`résultat absent : ${id}`);
+        return r;
+      },
+      recentArticles: () => this.db.all("SELECT a.id, a.pmid, json_extract(a.body, '$.source.title') title, json_extract(p.record, '$.abstract') abstract FROM articles a LEFT JOIN publications p ON p.pmid = a.pmid ORDER BY a.created_at DESC LIMIT 400").filter((r) => r.title),
+      decide: (d) => archive.decision({ civilizationId, agentId: acting, missionId: mission.id, ...d }),
+      emit: (name, payload) => this.bus.emit(name, { civilizationId, missionId: mission.id, payload }),
+      create: (m) => engine.create({ cycleId: mission.cycleId, parent: mission, ...m }),
+    };
+    return ctx;
+  }
+
+  async tool(name, args, { mission, signal }) {
+    if (name === "pubmed.search" || name === "pubmed.fetch") {
+      const started = Date.now();
+      try {
+        const r = name === "pubmed.search" ? await this.pubmed.search(...args) : await this.pubmed.fetchArticles(...args);
+        this.http.record("pubmed", true, Date.now() - started);
+        return r;
+      } catch (err) {
+        this.http.record("pubmed", false, Date.now() - started, err.message);
+        throw err;
+      }
+    }
+    if (NETWORK_TOOLS[name]) {
+      const [method, value] = args;
+      return this.clients[method](value, { signal });
+    }
+    if (name === "ai.generate") return this.ai.call({ mission, signal, ...args[0] });
+    if (name === "strategy.propose") return this.strategies.compute();
+    if (name === "image.engrave") return this.images.svg.generate(args[0]);
+    if (name === "image.generate") {
+      const usd = this.settings.get("imageCostUsd");
+      const id = this.treasury.reserve({ provider: "openai", model: OPENAI_IMAGE_MODEL, purpose: "image", civilizationId: mission.civilizationId, missionId: mission.id, usd });
+      const started = Date.now();
+      const image = await this.images.external.generate(args[0]);
+      const ok = image.provider.startsWith("openai");
+      this.treasury.settle(id, { status: ok ? "ok" : "unavailable", usd: ok ? usd : 0, durationMs: Date.now() - started, estimated: ok });
+      return image;
+    }
+    throw new PermanentError(`outil sans implémentation : ${name}`);
+  }
+
+  /* ------------------------------------------------- Rythme ------------------------------------------------- */
+
+  start() {
+    this.engine.start();
+    this.schedule();
+    return this;
+  }
+
+  schedule() {
+    this.scheduler?.stop();
+    this.scheduler = null;
+    if (!this.settings.get("autoRun")) return;
+    this.scheduler = new Scheduler({ intervalMs: this.settings.get("intervalMinutes") * 60_000, task: async () => this.tick(), runOnStart: true });
+    this.scheduler.start();
+  }
+
+  newCycle() { return `c-${this.now().toISOString().replace(/\D/g, "").slice(2, 14)}-${Math.random().toString(36).slice(2, 6)}`; }
+
+  /** Battement régulier : un cycle éditorial, puis l'entretien périodique. */
+  tick() {
+    const day = this.archive.today();
+    if (this.kv("day") !== day) {
+      this.kv("day", day);
+      this.engine.release(["quota", "budget"]);
+      this.bus.emit("council.new-day", { civilizationId: "council", payload: { day } });
+    }
+    const plan = this.engine.create({ type: "council.plan", cycleId: this.newCycle(), dedupeKey: "plan" });
+    const at = this.now().getTime();
+    const due = (key, hours) => { if (at - (this.kv(key) ?? 0) < hours * 3_600_000) return false; this.kv(key, at); return true; };
+    if (this.archive.counts().articles && due("last:watch", 24)) this.engine.create({ type: "veritas.watch", dedupeKey: "watch" });
+    if (due("last:evaluate", 24 * 7)) this.engine.create({ type: "mnemosyne.evaluate", dedupeKey: "evaluate" });
+    for (const c of this.db.all("SELECT id, name, config FROM civilizations WHERE founding = 0 AND status = 'active'")) {
+      if (due(`last:scan:${c.id}`, json.parse(c.config, {}).cadenceHours ?? 12)) this.scan(c.id);
+    }
+    if (due("last:prune", 24)) this.prune();
+    return { status: plan.created ? "created" : "busy", missionId: plan.id };
+  }
+
+  scan(id) {
+    const c = this.db.get("SELECT name FROM civilizations WHERE id = ? AND founding = 0", id);
+    if (!c) return { ok: false, error: "introuvable" };
+    return { ok: true, ...this.engine.create({ type: "watch.scan", civilizationId: id, agentId: `${id}.scout`, inputs: { topicId: id, name: c.name }, dedupeKey: `scan:${id}` }) };
+  }
+
+  /** Commande d'un article précis par l'utilisateur, à partir du radar. */
+  commission(pmid, topicId) {
+    const pub = this.archive.publication(pmid);
+    if (!pub) return { ok: false, error: "introuvable" };
+    if (this.db.get("SELECT 1 ok FROM articles WHERE pmid = ?", pmid)) return { ok: false, error: "déjà rédigé" };
+    if (pub.retraction === "retracted") return { ok: false, error: "rétractée" };
+    const topic = this.archive.topic(topicId ?? this.db.get("SELECT topic_id t FROM decisions WHERE kind = 'ranking' AND subject = ? ORDER BY id DESC LIMIT 1", pmid)?.t);
+    if (!topic) return { ok: false, error: "sujet inconnu" };
+    const cap = this.settings.get("maxPerTopicPerDay");
+    if (cap > 0 && this.archive.publishedToday(topic.id) + this.archive.committedToday(topic.id) >= cap) return { ok: false, error: "quota" };
+    return { ok: true, ...this.engine.create({ type: "veritas.screen", cycleId: this.newCycle(), priority: 9, inputs: { topicId: topic.id, shortlist: [pmid], single: true, commissioned: true }, dedupeKey: `screen:${pmid}` }) };
+  }
+
+  prune() {
+    const at = this.now();
+    const old = new Date(at.getTime() - 90 * 86_400_000).toISOString();
+    this.db.tx(() => {
+      this.db.run("DELETE FROM cache WHERE expires_at < ?", at.toISOString());
+      this.db.run("DELETE FROM missions WHERE state IN ('COMPLETED','CANCELLED','REJECTED','FAILED') AND finished_at < ?", old);
+      this.db.run("DELETE FROM candidates WHERE at < ?", new Date(at.getTime() - 45 * 86_400_000).toISOString());
+    });
+  }
+
+  /** Après une veille prolongée : les sources sont réessayées sans attendre et un cycle part. */
+  onPower(event) {
+    if (event !== "resume") return;
+    this.http.breaker.clear();
+    this.engine.wake();
+    if (this.scheduler) this.schedule();
+  }
+
+  async stop() {
+    this.scheduler?.stop();
+    await this.engine.stop();
+    this.bus.flush();
+    this.db.close();
+  }
+}

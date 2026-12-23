@@ -21,22 +21,22 @@ const LANGUAGE_NAMES = {
 
 /** Contenu d'un article dans une langue. */
 export const ContentSchema = z.object({
-  title: z.string().min(10).max(180).describe("Journalistic headline, catchy but faithful to the study"),
-  dek: z.string().min(20).max(280).describe("One-sentence subheading stating what is at stake"),
-  summary: z.string().min(80).max(800).describe("Lead paragraph: 2 to 3 sentences with the essentials"),
+  title: z.string().min(10).describe("Journalistic headline, catchy but faithful to the study"),
+  dek: z.string().min(20).describe("One-sentence subheading stating what is at stake"),
+  summary: z.string().min(80).describe("Lead paragraph: 2 to 3 sentences with the essentials"),
   sections: z
     .array(
       z.object({
-        heading: z.string().min(3).max(100),
-        content: z.string().min(80).max(2400),
+        heading: z.string().min(3),
+        content: z.string().min(80),
       }),
     )
     .min(3)
     .max(6)
     .describe("Body of the article: context, what was done, results, why it matters, limitations…"),
-  keyPoints: z.array(z.string().min(10).max(240)).min(3).max(6).describe("Factual key points, one sentence each"),
-  tags: z.array(z.string().min(2).max(40)).min(2).max(8),
-  imageAlt: z.string().min(10).max(220).describe("Alternative text of the illustration, in this language"),
+  keyPoints: z.array(z.string().min(10)).min(3).max(6).describe("Factual key points, one sentence each"),
+  tags: z.array(z.string().min(2)).min(2).max(8),
+  imageAlt: z.string().min(10).describe("Alternative text of the illustration, in this language"),
 });
 
 /** Schéma complet : une version par langue + prompt d'illustration commun (en anglais). */

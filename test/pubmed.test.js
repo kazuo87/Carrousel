@@ -73,10 +73,34 @@ test("parseDate / stripTags", () => {
   assert.equal(parseDate({ Year: "2026" }), "2026");
   assert.equal(parseDate({ MedlineDate: "2025 Dec-2026 Jan" }), "2025");
   assert.equal(parseDate(undefined), "");
-  assert.equal(stripTags("<i>Hello</i> &amp; <sup>2</sup>  world"), "Hello & 2 world");
+  assert.equal(stripTags("<i>Hello</i> &amp; <b>2</b>  world"), "Hello & 2 world");
   assert.equal(stripTags("P&lt;0.05 &#169; &#x41;"), "P<0.05 © A");
   assert.equal(stripTags({ "#text": "<b>x</b>" }), "x");
   assert.equal(stripTags(null), "");
+});
+
+test("stripTags : un exposant n'est jamais fondu dans le nombre", () => {
+  assert.equal(stripTags("10<sup>6</sup> CFU/mL"), "10⁶ CFU/mL");
+  assert.equal(stripTags("IC<sub>50</sub> = 3 × 10<sup>-9</sup> M"), "IC50 = 3 × 10⁻⁹ M");
+  assert.equal(stripTags("10<sup><i>−3</i></sup>"), "10⁻³");
+  assert.equal(stripTags("30 kg/m<sup>2</sup>"), "30 kg/m²");
+  assert.equal(stripTags("Ca<sup>2+</sup> et Humira<sup>®</sup>"), "Ca²⁺ et Humira");
+  assert.equal(stripTags("trial.<sup>1,2</sup> In"), "trial. In", "appels de note multiples retirés");
+});
+
+test("parsePubmedXml : substances, essais, corrections, affiliations", () => {
+  const [r] = parsePubmedXml(`<PubmedArticleSet><PubmedArticle><MedlineCitation><PMID Version="1">7</PMID><Article>
+    <ArticleTitle>T</ArticleTitle><AuthorList><Author><LastName>Doe</LastName><ForeName>Jane</ForeName><Identifier Source="ORCID">https://orcid.org/0000-0001-2345-6789</Identifier><AffiliationInfo><Affiliation>Univ. A &amp; B, Tunis.</Affiliation></AffiliationInfo></Author></AuthorList>
+    <DataBankList CompleteYN="Y"><DataBank><DataBankName>ClinicalTrials.gov</DataBankName><AccessionNumberList><AccessionNumber>NCT01234567</AccessionNumber></AccessionNumberList></DataBank></DataBankList></Article>
+    <ChemicalList><Chemical><RegistryNumber>53AXN4NNHX</RegistryNumber><NameOfSubstance UI="C000591245">semaglutide</NameOfSubstance></Chemical></ChemicalList>
+    <CommentsCorrectionsList><CommentsCorrections RefType="RetractionIn"><RefSource>J Test. 2026</RefSource><PMID Version="1">8</PMID></CommentsCorrections></CommentsCorrectionsList>
+    <MeshHeadingList><MeshHeading><DescriptorName UI="D003924" MajorTopicYN="N">Diabetes Mellitus, Type 2</DescriptorName><QualifierName UI="Q000188" MajorTopicYN="Y">drug therapy</QualifierName></MeshHeading></MeshHeadingList>
+    </MedlineCitation></PubmedArticle></PubmedArticleSet>`);
+  assert.deepEqual(r.chemicals, [{ name: "semaglutide", id: "C000591245", registry: "53AXN4NNHX" }]);
+  assert.deepEqual(r.dataBanks, [{ bank: "ClinicalTrials.gov", id: "NCT01234567" }]);
+  assert.deepEqual(r.corrections, [{ type: "RetractionIn", pmid: "8", reference: "J Test. 2026" }]);
+  assert.deepEqual(r.authorDetails, [{ name: "Jane Doe", collective: false, orcid: "0000-0001-2345-6789", affiliations: ["Univ. A & B, Tunis."] }]);
+  assert.deepEqual(r.meshHeadings, [{ name: "Diabetes Mellitus, Type 2", id: "D003924", major: true, qualifiers: ["drug therapy"] }]);
 });
 
 function fakeFetch(handler) {
