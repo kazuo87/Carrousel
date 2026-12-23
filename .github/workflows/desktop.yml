@@ -35,6 +35,14 @@ jobs:
           $env:GENESIS_EXE = (Get-ChildItem "$env:RUNNER_TEMP/Portable" -Recurse -Filter CARROUSEL_GENESIS.exe)[0].FullName
           node test/e2e/genesis.js dist/recette-portable --clean-path
 
+      - name: Exécutable en un seul fichier
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/Seul" | Out-Null
+          Copy-Item dist/release/CARROUSEL_GENESIS.exe "$env:RUNNER_TEMP/Seul/"
+          $env:GENESIS_EXE = "$env:RUNNER_TEMP/Seul/CARROUSEL_GENESIS.exe"
+          node test/e2e/smoke.js dist/smoke-seul --clean-path
+
       # Vraies sources scientifiques : quelques requêtes, sans clé ni adresse. Le réseau du serveur d'essai n'étant pas
       # garanti, un échec est rapporté sans bloquer la compilation.
       - name: Essai limité sur les vraies sources

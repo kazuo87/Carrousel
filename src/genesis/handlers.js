@@ -9,7 +9,19 @@ import { buildQuery } from "../topics.js";
 import { eutilsDate } from "../pubmed.js";
 import { generateExtractiveArticle, splitSentences } from "../generate/extractive.js";
 import { PauseSignal, PermanentError } from "./missions.js";
-import { CANONICAL_SCHEMA, CANONICAL_SYSTEM, CLAIM_KINDS, REVIEW_SCHEMA, REVIEW_SYSTEM, recordBlock, reviewPrompt, toContent, writingPrompt, writingSchema, writingSystem } from "./ai/prompts.js";
+import {
+  CANONICAL_SCHEMA,
+  CANONICAL_SYSTEM,
+  CLAIM_KINDS,
+  REVIEW_SCHEMA,
+  REVIEW_SYSTEM,
+  recordBlock,
+  reviewPrompt,
+  toContent,
+  writingPrompt,
+  writingSchema,
+  writingSystem,
+} from "./ai/prompts.js";
 import { buildSimilarity, rankAll } from "./science/ranking.js";
 import { classifyStudy, findComparisons, retractionStatus, sampleSize } from "./science/study.js";
 import { entityId, extractEntities } from "./science/entities.js";
@@ -28,7 +40,12 @@ async function harvest(ctx, topic, { want = 25, windows = WINDOWS, isKnown }) {
   let newest = 0;
   for (const days of windows) {
     for (let page = 0; page < 5 && fresh.length < want; page++) {
-      const { ids, count } = await ctx.use("pubmed.search", buildQuery(topic), { retmax: PAGE, retstart: page * PAGE, mindate: eutilsDate(new Date(now - days * DAY)), maxdate: eutilsDate(new Date(now - newest * DAY)) });
+      const { ids, count } = await ctx.use("pubmed.search", buildQuery(topic), {
+        retmax: PAGE,
+        retstart: page * PAGE,
+        mindate: eutilsDate(new Date(now - days * DAY)),
+        maxdate: eutilsDate(new Date(now - newest * DAY)),
+      });
       const unknown = ids.filter((id) => !isKnown(id) && !fresh.includes(id));
       fresh.push(...unknown);
       trace.push({ days, page: page + 1, returned: ids.length, total: count, fresh: unknown.length });
@@ -47,7 +64,11 @@ const studyInputs = (ctx, extra = {}) => ({ topicId: ctx.inputs.topicId, pmid: c
 
 export const MISSION_TYPES = [
   {
-    type: "council.plan", civilization: "council", agent: "council.chancellor", priority: 7, deadlineMs: 10_000,
+    type: "council.plan",
+    civilization: "council",
+    agent: "council.chancellor",
+    priority: 7,
+    deadlineMs: 10_000,
     objective: () => "Choisir le sujet du prochain article",
     async run(ctx) {
       const tried = new Set(ctx.inputs.tried ?? []);
@@ -60,7 +81,10 @@ export const MISSION_TYPES = [
       for (const t of order) {
         if (tried.has(t.id)) continue;
         const used = ctx.archive.publishedToday(t.id) + ctx.archive.committedToday(t.id, ctx.mission.cycleId);
-        if (cap > 0 && used >= cap) { full.push(t.id); continue; }
+        if (cap > 0 && used >= cap) {
+          full.push(t.id);
+          continue;
+        }
         return { topicId: t.id, used, cap, full };
       }
       return { topicId: null, reason: full.length + tried.size >= topics.length && full.length ? "quota" : "nothing-new", full };
@@ -70,16 +94,34 @@ export const MISSION_TYPES = [
         const topics = ctx.archive.topics();
         ctx.kv("topicCursor", (topics.findIndex((t) => t.id === r.topicId) + 1) % topics.length);
       }
-      ctx.decide({ kind: "planning", subject: r.topicId ?? "-", topicId: r.topicId, outcome: r.topicId ? "selected" : r.reason, reasons: { used: r.used, cap: r.cap, full: r.full } });
+      ctx.decide({
+        kind: "planning",
+        subject: r.topicId ?? "-",
+        topicId: r.topicId,
+        outcome: r.topicId ? "selected" : r.reason,
+        reasons: { used: r.used, cap: r.cap, full: r.full },
+      });
     },
-    next: (ctx, r) => (r.topicId ? [{ type: "discovery.harvest", inputs: { topicId: r.topicId, tried: ctx.inputs.tried ?? [] }, dedupeKey: `harvest:${r.topicId}` }] : []),
+    next: (ctx, r) =>
+      r.topicId ? [{ type: "discovery.harvest", inputs: { topicId: r.topicId, tried: ctx.inputs.tried ?? [] }, dedupeKey: `harvest:${r.topicId}` }] : [],
   },
   {
-    type: "discovery.harvest", civilization: "discovery", agent: "discovery.harvester", priority: 6, deadlineMs: 120_000, sources: ["pubmed"], maxAttempts: 3,
+    type: "discovery.harvest",
+    civilization: "discovery",
+    agent: "discovery.harvester",
+    priority: 6,
+    deadlineMs: 120_000,
+    sources: ["pubmed"],
+    maxAttempts: 3,
     objective: (i) => `Réunir des notices inédites : ${i.topicId}`,
     async run(ctx) {
       const { topicId } = ctx.inputs;
-      const { wanted, records, trace } = await harvest(ctx, ctx.topic(), { isKnown: (id) => ctx.archive.isSeen(id) || ctx.archive.isRejected(topicId, id) || Boolean(ctx.db.get("SELECT 1 ok FROM candidates WHERE topic_id = ? AND pmid = ?", topicId, id)) });
+      const { wanted, records, trace } = await harvest(ctx, ctx.topic(), {
+        isKnown: (id) =>
+          ctx.archive.isSeen(id) ||
+          ctx.archive.isRejected(topicId, id) ||
+          Boolean(ctx.db.get("SELECT 1 ok FROM candidates WHERE topic_id = ? AND pmid = ?", topicId, id)),
+      });
       ctx.stash.records = records;
       return { pmids: records.map((r) => r.pmid), missing: wanted.filter((id) => !records.some((r) => r.pmid === id)), trace };
     },
@@ -92,39 +134,84 @@ export const MISSION_TYPES = [
     onFailed: (ctx) => [{ type: "discovery.rank", inputs: { topicId: ctx.inputs.topicId, tried: ctx.inputs.tried, pmids: [] } }],
   },
   {
-    type: "discovery.rank", civilization: "discovery", agent: "discovery.ranker", priority: 6, deadlineMs: 45_000,
+    type: "discovery.rank",
+    civilization: "discovery",
+    agent: "discovery.ranker",
+    priority: 6,
+    deadlineMs: 45_000,
     objective: (i) => `Classer les notices : ${i.topicId}`,
     async run(ctx) {
       const { topicId, pmids } = ctx.inputs;
-      const pool = ctx.archive.candidates(topicId).map((c) => c.pmid).filter((id) => !pmids.includes(id));
+      const pool = ctx.archive
+        .candidates(topicId)
+        .map((c) => c.pmid)
+        .filter((id) => !pmids.includes(id));
       const records = [...pmids, ...pool].map((id) => ctx.archive.publication(id)?.record).filter((r) => r && !ctx.archive.isKnown(r));
       const params = ctx.strategies.active()?.params ?? {};
-      ctx.stash.ranked = rankAll(records, ctx.topic(), { ...params, now: ctx.now().getTime(), similarity: buildSimilarity(ctx.recentArticles()), knownEntities: ctx.atlas.knownIds() });
+      ctx.stash.ranked = rankAll(records, ctx.topic(), {
+        ...params,
+        now: ctx.now().getTime(),
+        similarity: buildSimilarity(ctx.recentArticles()),
+        knownEntities: ctx.atlas.knownIds(),
+      });
       ctx.stash.fresh = new Set(pmids);
       const accepted = ctx.stash.ranked.filter((r) => r.accepted);
-      return { accepted: accepted.slice(0, 8).map((r) => ({ pmid: r.record.pmid, total: r.total })), acceptedCount: accepted.length, rejected: Object.fromEntries(Map.groupBy(ctx.stash.ranked.filter((r) => !r.accepted), (r) => r.exclusion).entries().map(([k, v]) => [k, v.length])), fromPool: pool.length };
+      return {
+        accepted: accepted.slice(0, 8).map((r) => ({ pmid: r.record.pmid, total: r.total })),
+        acceptedCount: accepted.length,
+        rejected: Object.fromEntries(
+          Map.groupBy(
+            ctx.stash.ranked.filter((r) => !r.accepted),
+            (r) => r.exclusion,
+          )
+            .entries()
+            .map(([k, v]) => [k, v.length]),
+        ),
+        fromPool: pool.length,
+      };
     },
     validate: [{ name: "scores-in-range", check: (_r, ctx) => ctx.stash.ranked.every((x) => x.total >= 0 && x.total <= 1) }],
     commit(ctx) {
       for (const r of ctx.stash.ranked) {
         const { record, ...detail } = r;
-        if (ctx.stash.fresh.has(record.pmid)) ctx.decide({ kind: "ranking", subject: record.pmid, topicId: ctx.inputs.topicId, outcome: r.accepted ? "accepted" : r.exclusion, score: r.total, reasons: detail });
+        if (ctx.stash.fresh.has(record.pmid))
+          ctx.decide({
+            kind: "ranking",
+            subject: record.pmid,
+            topicId: ctx.inputs.topicId,
+            outcome: r.accepted ? "accepted" : r.exclusion,
+            score: r.total,
+            reasons: detail,
+          });
         if (r.accepted) ctx.archive.saveCandidate(ctx.inputs.topicId, record.pmid, r);
-        else if (r.permanent) { ctx.archive.markSeen(record); ctx.archive.dropCandidate(record.pmid); }
-        else ctx.archive.reject(ctx.inputs.topicId, record.pmid, r.total, { exclusion: r.exclusion });
+        else if (r.permanent) {
+          ctx.archive.markSeen(record);
+          ctx.archive.dropCandidate(record.pmid);
+        } else ctx.archive.reject(ctx.inputs.topicId, record.pmid, r.total, { exclusion: r.exclusion });
       }
     },
-    next: (ctx, r) => (r.accepted.length ? [{ type: "veritas.screen", inputs: { topicId: ctx.inputs.topicId, tried: ctx.inputs.tried, shortlist: r.accepted.map((a) => a.pmid) } }] : nextTopic(ctx)),
+    next: (ctx, r) =>
+      r.accepted.length
+        ? [{ type: "veritas.screen", inputs: { topicId: ctx.inputs.topicId, tried: ctx.inputs.tried, shortlist: r.accepted.map((a) => a.pmid) } }]
+        : nextTopic(ctx),
   },
   {
-    type: "veritas.screen", civilization: "veritas", agent: "veritas.customs", priority: 6, deadlineMs: 90_000, sources: ["europepmc", "crossref"],
+    type: "veritas.screen",
+    civilization: "veritas",
+    agent: "veritas.customs",
+    priority: 6,
+    deadlineMs: 90_000,
+    sources: ["europepmc", "crossref"],
     objective: (i) => `Contrôler le statut éditorial de ${i.shortlist.length} notice(s)`,
     async run(ctx) {
       const checks = [];
       for (const pmid of ctx.inputs.shortlist) {
         const pub = ctx.archive.publication(pmid);
         if (!pub) continue;
-        if (!ctx.inputs.commissioned && ctx.archive.isKnown(pub.record)) { checks.push({ pmid, status: "already-used", sources: [] }); continue; }
+        if (!ctx.inputs.commissioned && ctx.archive.isKnown(pub.record)) {
+          checks.push({ pmid, status: "already-used", sources: [] });
+          continue;
+        }
         const { status, sources, access } = await editorialStatus(ctx, pub.record);
         checks.push({ pmid, status, sources, access });
         if (status !== "retracted") return { pmid, checks };
@@ -134,8 +221,17 @@ export const MISSION_TYPES = [
     commit(ctx, r) {
       for (const c of r.checks) {
         if (c.status !== "already-used") ctx.archive.setRetraction(c.pmid, c.status);
-        ctx.decide({ kind: "screening", subject: c.pmid, topicId: ctx.inputs.topicId, outcome: c.status === "none" ? "cleared" : c.status, reasons: { sources: c.sources, access: c.access } });
-        if (c.status === "retracted") { ctx.archive.markSeen({ pmid: c.pmid }); ctx.archive.dropCandidate(c.pmid); }
+        ctx.decide({
+          kind: "screening",
+          subject: c.pmid,
+          topicId: ctx.inputs.topicId,
+          outcome: c.status === "none" ? "cleared" : c.status,
+          reasons: { sources: c.sources, access: c.access },
+        });
+        if (c.status === "retracted") {
+          ctx.archive.markSeen({ pmid: c.pmid });
+          ctx.archive.dropCandidate(c.pmid);
+        }
       }
     },
     next(ctx, r) {
@@ -149,19 +245,43 @@ export const MISSION_TYPES = [
     },
   },
   {
-    type: "molecularis.extract", civilization: "molecularis", agent: "molecularis.lexicographer", priority: 5, deadlineMs: 20_000,
+    type: "molecularis.extract",
+    civilization: "molecularis",
+    agent: "molecularis.lexicographer",
+    priority: 5,
+    deadlineMs: 20_000,
     objective: (i) => `Reconnaître les entités de PMID ${i.pmid}`,
     async run(ctx) {
       const found = extractEntities(ctx.record());
       const keep = new Set(found.entities.filter((e) => MOLECULAR.has(e.type) || e.type === "publication").map((e) => e.id));
-      ctx.stash.found = { entities: found.entities.filter((e) => keep.has(e.id)), relations: found.relations.filter((r) => keep.has(r.from) && keep.has(r.to)) };
-      return { entities: ctx.stash.found.entities.filter((e) => e.type !== "publication").map((e) => ({ id: e.id, status: e.status })), relations: ctx.stash.found.relations.length };
+      ctx.stash.found = {
+        entities: found.entities.filter((e) => keep.has(e.id)),
+        relations: found.relations.filter((r) => keep.has(r.from) && keep.has(r.to)),
+      };
+      return {
+        entities: ctx.stash.found.entities.filter((e) => e.type !== "publication").map((e) => ({ id: e.id, status: e.status })),
+        relations: ctx.stash.found.relations.length,
+      };
     },
-    commit: (ctx) => { ctx.atlas.ingest(ctx.stash.found, { source: `PMID:${ctx.inputs.pmid}` }); },
-    next: (ctx, r) => (ctx.settings.get("onlineEnrichment") ? r.entities.filter((e) => /^(drug|peptide|target):/.test(e.id) && !ctx.atlas.raw(e.id)?.attributes.checkedAt).slice(0, 4).map((e) => ({ type: "molecularis.enrich", inputs: { entityId: e.id, pmid: ctx.inputs.pmid }, dedupeKey: `enrich:${e.id}` })) : []),
+    commit: (ctx) => {
+      ctx.atlas.ingest(ctx.stash.found, { source: `PMID:${ctx.inputs.pmid}` });
+    },
+    next: (ctx, r) =>
+      ctx.settings.get("onlineEnrichment")
+        ? r.entities
+            .filter((e) => /^(drug|peptide|target):/.test(e.id) && !ctx.atlas.raw(e.id)?.attributes.checkedAt)
+            .slice(0, 4)
+            .map((e) => ({ type: "molecularis.enrich", inputs: { entityId: e.id, pmid: ctx.inputs.pmid }, dedupeKey: `enrich:${e.id}` }))
+        : [],
   },
   {
-    type: "molecularis.enrich", civilization: "molecularis", agent: "molecularis.crystallographer", priority: 3, deadlineMs: 90_000, maxAttempts: 2, sources: ["pubchem", "uniprot", "pdb"],
+    type: "molecularis.enrich",
+    civilization: "molecularis",
+    agent: "molecularis.crystallographer",
+    priority: 3,
+    deadlineMs: 90_000,
+    maxAttempts: 2,
+    sources: ["pubchem", "uniprot", "pdb"],
     objective: (i) => `Identifier ${i.entityId.split(":")[1]} dans les bases moléculaires`,
     async run(ctx) {
       const e = ctx.atlas.raw(ctx.inputs.entityId);
@@ -172,15 +292,35 @@ export const MISSION_TYPES = [
         return { found: Boolean(p), database: "UniProt", attributes: p ? { protein: p, structures: s } : {}, externalIds: p ? { uniprot: p.accession } : {} };
       }
       const c = await ctx.use("pubchem.read", "compound", e.label.toLowerCase());
-      return { found: Boolean(c), database: "PubChem", attributes: c ? { compound: { ...c, structure: undefined }, structure: c.structure } : {}, externalIds: c ? { pubchem: String(c.cid) } : {} };
+      return {
+        found: Boolean(c),
+        database: "PubChem",
+        attributes: c ? { compound: { ...c, structure: undefined }, structure: c.structure } : {},
+        externalIds: c ? { pubchem: String(c.cid) } : {},
+      };
     },
     commit(ctx, r) {
-      ctx.atlas.enrich(ctx.inputs.entityId, { attributes: { ...r.attributes, checkedAt: ctx.now().toISOString(), checkedIn: r.database }, externalIds: r.externalIds, status: r.found ? "verified" : undefined });
-      ctx.decide({ kind: "identification", subject: ctx.inputs.entityId, outcome: r.found ? "identified" : "not-found", reasons: { database: r.database, ...r.externalIds } });
+      ctx.atlas.enrich(ctx.inputs.entityId, {
+        attributes: { ...r.attributes, checkedAt: ctx.now().toISOString(), checkedIn: r.database },
+        externalIds: r.externalIds,
+        status: r.found ? "verified" : undefined,
+      });
+      ctx.decide({
+        kind: "identification",
+        subject: ctx.inputs.entityId,
+        outcome: r.found ? "identified" : "not-found",
+        reasons: { database: r.database, ...r.externalIds },
+      });
     },
   },
   {
-    type: "clinica.examine", civilization: "clinica", agent: "clinica.registrar", priority: 4, deadlineMs: 120_000, maxAttempts: 2, sources: ["clinicaltrials", "openfda"],
+    type: "clinica.examine",
+    civilization: "clinica",
+    agent: "clinica.registrar",
+    priority: 4,
+    deadlineMs: 120_000,
+    maxAttempts: 2,
+    sources: ["clinicaltrials", "openfda"],
     objective: (i) => `Confronter PMID ${i.pmid} aux registres`,
     async run(ctx) {
       const record = ctx.record();
@@ -190,11 +330,18 @@ export const MISSION_TYPES = [
       const notes = [];
       const trials = [];
       for (const e of entities.filter((x) => x.type === "trial").slice(0, 3)) {
-        const d = online ? await ctx.use("clinicaltrials.read", "trial", e.label).catch(() => { notes.push({ code: "registry-unavailable", nct: e.label }); return null; }) : null;
+        const d = online
+          ? await ctx.use("clinicaltrials.read", "trial", e.label).catch(() => {
+              notes.push({ code: "registry-unavailable", nct: e.label });
+              return null;
+            })
+          : null;
         trials.push(d ?? { nct: e.label, unread: true });
       }
       const sample = sampleSize(record.abstract);
-      for (const t of trials) if (t.enrollment && sample && t.enrollmentType === "ACTUAL" && Math.abs(t.enrollment - sample.value) / Math.max(t.enrollment, sample.value) > 0.15) notes.push({ code: "enrollment-differs", nct: t.nct, registry: t.enrollment, abstract: sample.value });
+      for (const t of trials)
+        if (t.enrollment && sample && t.enrollmentType === "ACTUAL" && Math.abs(t.enrollment - sample.value) / Math.max(t.enrollment, sample.value) > 0.15)
+          notes.push({ code: "enrollment-differs", nct: t.nct, registry: t.enrollment, abstract: sample.value });
       const approvals = [];
       if (online && study.class !== "preclinical") {
         for (const d of entities.filter((x) => ["drug", "peptide"].includes(x.type)).slice(0, 2)) {
@@ -202,7 +349,14 @@ export const MISSION_TYPES = [
           if (a) approvals.push({ entityId: d.id, label: d.label, dossiers: a });
         }
       }
-      return { study: { type: study.type, class: study.class, level: study.level, basis: study.basis }, sample, comparisons: findComparisons(record.abstract), trials, approvals, notes };
+      return {
+        study: { type: study.type, class: study.class, level: study.level, basis: study.basis },
+        sample,
+        comparisons: findComparisons(record.abstract),
+        trials,
+        approvals,
+        notes,
+      };
     },
     commit(ctx, r) {
       const graph = { entities: [], relations: [] };
@@ -220,11 +374,26 @@ export const MISSION_TYPES = [
           if (known) graph.relations.push({ from: id, type: "tests", to: known, status: "verified", source, sourceDate: t.updated });
         }
       }
-      for (const a of r.approvals) for (const d of a.dossiers.filter((x) => x.approvedOn)) {
-        const id = entityId("approval", d.application);
-        graph.entities.push({ id, type: "approval", label: `${d.application} (FDA)`, status: "verified", attributes: { ...d, authority: "FDA" }, externalIds: { fda: d.application } });
-        graph.relations.push({ from: a.entityId, type: "approved-by", to: id, status: "verified", source: `openFDA:${d.application}`, sourceDate: d.approvedOn });
-      }
+      for (const a of r.approvals)
+        for (const d of a.dossiers.filter((x) => x.approvedOn)) {
+          const id = entityId("approval", d.application);
+          graph.entities.push({
+            id,
+            type: "approval",
+            label: `${d.application} (FDA)`,
+            status: "verified",
+            attributes: { ...d, authority: "FDA" },
+            externalIds: { fda: d.application },
+          });
+          graph.relations.push({
+            from: a.entityId,
+            type: "approved-by",
+            to: id,
+            status: "verified",
+            source: `openFDA:${d.application}`,
+            sourceDate: d.approvedOn,
+          });
+        }
       // L'essai doit exister avant ses liens, même si MOLECULARIS n'a pas encore rendu les siens.
       ctx.atlas.ingest(graph, { source: `PMID:${ctx.inputs.pmid}` });
       ctx.kv(`dossier:${ctx.inputs.pmid}`, r);
@@ -232,13 +401,41 @@ export const MISSION_TYPES = [
     },
   },
   {
-    type: "scriptoria.canonical", civilization: "scriptoria", agent: "scriptoria.canonist", fallbackAgent: "scriptoria.extractor", priority: 6, deadlineMs: 200_000, budgetUsd: 0.5, maxAttempts: 3,
+    type: "scriptoria.canonical",
+    civilization: "scriptoria",
+    agent: "scriptoria.canonist",
+    fallbackAgent: "scriptoria.extractor",
+    priority: 6,
+    deadlineMs: 200_000,
+    budgetUsd: 0.5,
+    maxAttempts: 3,
     objective: (i) => `Réduire PMID ${i.pmid} à des affirmations citées`,
     async run(ctx) {
       const record = ctx.record();
-      if (ctx.inputs.mode === "bot" || !ctx.ai.usable) { ctx.actAs("scriptoria.extractor"); return { mode: "bot", canonical: extractiveCanonical(record) }; }
-      const { data, model } = await ctx.use("ai.generate", { purpose: "canonical", model: ctx.settings.get("modelCanonical"), system: CANONICAL_SYSTEM, prompt: recordBlock(record), schema: CANONICAL_SCHEMA, maxTokens: 8_000, effort: "low" });
-      return { mode: "ai", model, canonical: { ...data, claims: (data.claims ?? []).filter((c) => c?.statement && c?.quote).slice(0, 16).map((c) => ({ ...c, kind: CLAIM_KINDS.includes(c.kind) ? c.kind : "result" })) } };
+      if (ctx.inputs.mode === "bot" || !ctx.ai.usable) {
+        ctx.actAs("scriptoria.extractor");
+        return { mode: "bot", canonical: extractiveCanonical(record) };
+      }
+      const { data, model } = await ctx.use("ai.generate", {
+        purpose: "canonical",
+        model: ctx.settings.get("modelCanonical"),
+        system: CANONICAL_SYSTEM,
+        prompt: recordBlock(record),
+        schema: CANONICAL_SCHEMA,
+        maxTokens: 8_000,
+        effort: "low",
+      });
+      return {
+        mode: "ai",
+        model,
+        canonical: {
+          ...data,
+          claims: (data.claims ?? [])
+            .filter((c) => c?.statement && c?.quote)
+            .slice(0, 16)
+            .map((c) => ({ ...c, kind: CLAIM_KINDS.includes(c.kind) ? c.kind : "result" })),
+        },
+      };
     },
     validate: [{ name: "three-claims", check: (r) => r.canonical.claims.length >= 3 || r.mode === "bot" }],
     next: (ctx) => [{ type: "veritas.claims", inputs: studyInputs(ctx, { from: ctx.mission.id }) }],
@@ -246,22 +443,49 @@ export const MISSION_TYPES = [
     onFailed: (ctx) => (ctx.inputs.mode === "bot" ? [] : [{ type: "scriptoria.canonical", inputs: studyInputs(ctx, { mode: "bot" }) }]),
   },
   {
-    type: "veritas.claims", civilization: "veritas", agent: "veritas.controller", priority: 6, deadlineMs: 15_000,
+    type: "veritas.claims",
+    civilization: "veritas",
+    agent: "veritas.controller",
+    priority: 6,
+    deadlineMs: 15_000,
     objective: (i) => `Vérifier chaque citation de PMID ${i.pmid}`,
     async run(ctx) {
       const { canonical, mode } = ctx.resultOf(ctx.inputs.from);
       const claims = verifyClaims(canonical.claims, ctx.record());
       const kept = claims.filter((c) => c.support === "supported");
-      return { mode, claims, kept: kept.length, dropped: claims.length - kept.length, canonical: { ...canonical, claims: kept.map(({ kind, statement, quote }) => ({ kind, statement, quote })) } };
+      return {
+        mode,
+        claims,
+        kept: kept.length,
+        dropped: claims.length - kept.length,
+        canonical: { ...canonical, claims: kept.map(({ kind, statement, quote }) => ({ kind, statement, quote })) },
+      };
     },
-    commit: (ctx, r) => { for (const c of r.claims.filter((x) => x.support !== "supported")) ctx.decide({ kind: "claim", subject: ctx.inputs.pmid, topicId: ctx.inputs.topicId, outcome: c.support, reasons: { statement: c.statement, values: c.details } }); },
+    commit: (ctx, r) => {
+      for (const c of r.claims.filter((x) => x.support !== "supported"))
+        ctx.decide({
+          kind: "claim",
+          subject: ctx.inputs.pmid,
+          topicId: ctx.inputs.topicId,
+          outcome: c.support,
+          reasons: { statement: c.statement, values: c.details },
+        });
+    },
     // Trop d'affirmations sans citation exacte : la représentation n'est pas fiable, on repart du texte lui-même.
-    next: (ctx, r) => (r.mode === "ai" && r.kept < Math.max(3, r.claims.length * 0.6)
-      ? [{ type: "scriptoria.canonical", inputs: studyInputs(ctx, { mode: "bot" }) }]
-      : [{ type: "scriptoria.write", inputs: studyInputs(ctx, { from: ctx.mission.id, mode: r.mode }) }]),
+    next: (ctx, r) =>
+      r.mode === "ai" && r.kept < Math.max(3, r.claims.length * 0.6)
+        ? [{ type: "scriptoria.canonical", inputs: studyInputs(ctx, { mode: "bot" }) }]
+        : [{ type: "scriptoria.write", inputs: studyInputs(ctx, { from: ctx.mission.id, mode: r.mode }) }],
   },
   {
-    type: "scriptoria.write", civilization: "scriptoria", agent: "scriptoria.writer", fallbackAgent: "scriptoria.extractor", priority: 6, deadlineMs: 330_000, budgetUsd: 1.2, maxAttempts: 3,
+    type: "scriptoria.write",
+    civilization: "scriptoria",
+    agent: "scriptoria.writer",
+    fallbackAgent: "scriptoria.extractor",
+    priority: 6,
+    deadlineMs: 330_000,
+    budgetUsd: 1.2,
+    maxAttempts: 3,
     objective: (i) => (i.revision ? `Reprendre la rédaction de PMID ${i.pmid}` : `Rédiger PMID ${i.pmid} en plusieurs langues`),
     async run(ctx) {
       const record = ctx.record();
@@ -272,50 +496,116 @@ export const MISSION_TYPES = [
         const g = generateExtractiveArticle(record, ctx.topic(), { languages });
         return { mode: "bot", generator: "extractive", bodyLanguage: "en", content: g.content, imagePrompt: g.imagePrompt };
       }
-      const { data, model } = await ctx.use("ai.generate", { purpose: ctx.inputs.revision ? "revision" : "writing", model: ctx.settings.get("modelWriting"), system: writingSystem(languages), prompt: writingPrompt({ record, canonical, topic: ctx.topic(), languages, revision: ctx.inputs.revision }), schema: writingSchema(languages), maxTokens: 20_000 });
+      const { data, model } = await ctx.use("ai.generate", {
+        purpose: ctx.inputs.revision ? "revision" : "writing",
+        model: ctx.settings.get("modelWriting"),
+        system: writingSystem(languages),
+        prompt: writingPrompt({ record, canonical, topic: ctx.topic(), languages, revision: ctx.inputs.revision }),
+        schema: writingSchema(languages),
+        maxTokens: 20_000,
+      });
       const content = toContent(data.versions, languages);
       if (!content) throw new Error("une version linguistique est incomplète");
       return { mode: "ai", generator: `claude:${model}`, bodyLanguage: null, content, imagePrompt: canonical.image_prompt };
     },
     validate: [{ name: "all-languages", check: (r, ctx) => ctx.settings.get("languages").every((l) => r.content[l]?.title) }],
-    next: (ctx) => [{ type: "veritas.verify", inputs: studyInputs(ctx, { from: ctx.inputs.from, draft: ctx.mission.id, revised: Boolean(ctx.inputs.revision) }) }],
+    next: (ctx) => [
+      { type: "veritas.verify", inputs: studyInputs(ctx, { from: ctx.inputs.from, draft: ctx.mission.id, revised: Boolean(ctx.inputs.revision) }) },
+    ],
     onFailed: (ctx) => (ctx.inputs.mode === "bot" ? [] : [{ type: "scriptoria.write", inputs: { ...ctx.inputs, mode: "bot", revision: undefined } }]),
   },
   {
-    type: "veritas.verify", civilization: "veritas", agent: "veritas.controller", priority: 6, deadlineMs: 30_000,
+    type: "veritas.verify",
+    civilization: "veritas",
+    agent: "veritas.controller",
+    priority: 6,
+    deadlineMs: 30_000,
     objective: (i) => `Comparer l'article à sa source, PMID ${i.pmid}`,
     async run(ctx) {
       const pub = ctx.archive.publication(ctx.inputs.pmid);
       const draft = ctx.resultOf(ctx.inputs.draft);
       const { canonical, claims } = ctx.resultOf(ctx.inputs.from);
-      if (draft.mode === "bot") return { verdict: pub.retraction === "retracted" ? "blocked" : "extract", issues: pub.retraction === "retracted" ? [{ severity: "critical", code: "retracted" }] : [], stats: {} };
-      return verifyArticle({ record: pub.record, canonical, content: draft.content, study: classifyStudy(pub.record), claims: claims.filter((c) => c.support === "supported"), drugs: canonical.drugs ?? [], retraction: pub.retraction });
+      if (draft.mode === "bot")
+        return {
+          verdict: pub.retraction === "retracted" ? "blocked" : "extract",
+          issues: pub.retraction === "retracted" ? [{ severity: "critical", code: "retracted" }] : [],
+          stats: {},
+        };
+      return verifyArticle({
+        record: pub.record,
+        canonical,
+        content: draft.content,
+        study: classifyStudy(pub.record),
+        claims: claims.filter((c) => c.support === "supported"),
+        drugs: canonical.drugs ?? [],
+        retraction: pub.retraction,
+      });
     },
-    commit: (ctx, r) => { ctx.decide({ kind: "verification", subject: ctx.inputs.pmid, topicId: ctx.inputs.topicId, outcome: r.verdict, reasons: { issues: r.issues, stats: r.stats } }); ctx.emit("veritas.verdict", { verdict: r.verdict, pmid: ctx.inputs.pmid, issues: r.issues.length }); },
+    commit: (ctx, r) => {
+      ctx.decide({
+        kind: "verification",
+        subject: ctx.inputs.pmid,
+        topicId: ctx.inputs.topicId,
+        outcome: r.verdict,
+        reasons: { issues: r.issues, stats: r.stats },
+      });
+      ctx.emit("veritas.verdict", { verdict: r.verdict, pmid: ctx.inputs.pmid, issues: r.issues.length });
+    },
     next(ctx, r) {
       const carry = studyInputs(ctx, { from: ctx.inputs.from, draft: ctx.inputs.draft, verification: ctx.mission.id });
-      if (r.verdict === "blocked" && !ctx.inputs.revised && !r.issues.some((i) => i.code === "retracted")) return [{ type: "scriptoria.write", inputs: studyInputs(ctx, { from: ctx.inputs.from, mode: "ai", revision: revisionNotes(r.issues) }) }];
-      if (r.verdict !== "extract" && r.verdict !== "blocked" && ctx.settings.get("aiReview") && ctx.ai.usable) return [{ type: "veritas.review", inputs: carry }];
+      if (r.verdict === "blocked" && !ctx.inputs.revised && !r.issues.some((i) => i.code === "retracted"))
+        return [{ type: "scriptoria.write", inputs: studyInputs(ctx, { from: ctx.inputs.from, mode: "ai", revision: revisionNotes(r.issues) }) }];
+      if (r.verdict !== "extract" && r.verdict !== "blocked" && ctx.settings.get("aiReview") && ctx.ai.usable)
+        return [{ type: "veritas.review", inputs: carry }];
       return [{ type: "visualis.illustrate", inputs: carry }];
     },
   },
   {
-    type: "veritas.review", civilization: "veritas", agent: "veritas.contradictor", priority: 6, deadlineMs: 200_000, budgetUsd: 0.5, maxAttempts: 2,
+    type: "veritas.review",
+    civilization: "veritas",
+    agent: "veritas.contradictor",
+    priority: 6,
+    deadlineMs: 200_000,
+    budgetUsd: 0.5,
+    maxAttempts: 2,
     objective: (i) => `Chercher ce que l'article dit de trop, PMID ${i.pmid}`,
     async run(ctx) {
       const draft = ctx.resultOf(ctx.inputs.draft);
-      const { data } = await ctx.use("ai.generate", { purpose: "review", model: ctx.settings.get("modelReview"), system: REVIEW_SYSTEM, prompt: reviewPrompt({ record: ctx.record(), content: draft.content }), schema: REVIEW_SCHEMA, maxTokens: 6_000, effort: "medium" });
+      const { data } = await ctx.use("ai.generate", {
+        purpose: "review",
+        model: ctx.settings.get("modelReview"),
+        system: REVIEW_SYSTEM,
+        prompt: reviewPrompt({ record: ctx.record(), content: draft.content }),
+        schema: REVIEW_SCHEMA,
+        maxTokens: 6_000,
+        effort: "medium",
+      });
       // Un reproche n'est retenu que si le passage cité existe vraiment dans l'article.
       const text = JSON.stringify(draft.content);
-      const issues = (data.issues ?? []).filter((i) => i.excerpt && text.includes(JSON.stringify(i.excerpt).slice(1, -1))).map((i) => ({ severity: i.severity, code: "ai-review", lang: i.lang, excerpt: i.excerpt, statement: i.problem }));
+      const issues = (data.issues ?? [])
+        .filter((i) => i.excerpt && text.includes(JSON.stringify(i.excerpt).slice(1, -1)))
+        .map((i) => ({ severity: i.severity, code: "ai-review", lang: i.lang, excerpt: i.excerpt, statement: i.problem }));
       return { issues, discarded: (data.issues ?? []).length - issues.length };
     },
-    commit: (ctx, r) => { ctx.decide({ kind: "verification", subject: ctx.inputs.pmid, topicId: ctx.inputs.topicId, outcome: r.issues.some((i) => i.severity === "critical") ? "blocked" : "reviewed", reasons: r }); },
+    commit: (ctx, r) => {
+      ctx.decide({
+        kind: "verification",
+        subject: ctx.inputs.pmid,
+        topicId: ctx.inputs.topicId,
+        outcome: r.issues.some((i) => i.severity === "critical") ? "blocked" : "reviewed",
+        reasons: r,
+      });
+    },
     next: (ctx) => [{ type: "visualis.illustrate", inputs: { ...ctx.inputs, review: ctx.mission.id } }],
     onFailed: (ctx) => [{ type: "visualis.illustrate", inputs: ctx.inputs }],
   },
   {
-    type: "visualis.illustrate", civilization: "visualis", agent: "visualis.engraver", priority: 5, deadlineMs: 150_000, maxAttempts: 2,
+    type: "visualis.illustrate",
+    civilization: "visualis",
+    agent: "visualis.engraver",
+    priority: 5,
+    deadlineMs: 150_000,
+    maxAttempts: 2,
     objective: (i) => `Illustrer PMID ${i.pmid}`,
     async run(ctx) {
       const draft = ctx.resultOf(ctx.inputs.draft);
@@ -323,14 +613,23 @@ export const MISSION_TYPES = [
       const main = draft.content[lang] ?? Object.values(draft.content)[0];
       const external = ctx.settings.get("imageProvider") === "openai" && ctx.images.external && !ctx.inputs.engrave;
       if (external) ctx.actAs("visualis.illustrator");
-      const image = await ctx.use(external ? "image.generate" : "image.engrave", { id: `pmid-${ctx.inputs.pmid}`, record: ctx.record(), topic: ctx.topic(), article: { imagePrompt: draft.imagePrompt, imageAlt: main.imageAlt } });
+      const image = await ctx.use(external ? "image.generate" : "image.engrave", {
+        id: `pmid-${ctx.inputs.pmid}`,
+        record: ctx.record(),
+        topic: ctx.topic(),
+        article: { imagePrompt: draft.imagePrompt, imageAlt: main.imageAlt },
+      });
       return { image: { ...image, nature: "conceptual" }, alts: Object.fromEntries(Object.entries(draft.content).map(([l, c]) => [l, c.imageAlt])) };
     },
     validate: [{ name: "image-labelled", check: (r) => r.image.nature === "conceptual" && Boolean(r.image.file) }],
     next: (ctx) => [{ type: "council.publish", inputs: { ...ctx.inputs, illustration: ctx.mission.id }, dedupeKey: `publish:${ctx.inputs.pmid}` }],
   },
   {
-    type: "council.publish", civilization: "council", agent: "council.editor", priority: 8, deadlineMs: 15_000,
+    type: "council.publish",
+    civilization: "council",
+    agent: "council.editor",
+    priority: 8,
+    deadlineMs: 15_000,
     objective: (i) => `Statuer sur la publication de PMID ${i.pmid}`,
     async run(ctx) {
       const { topicId, pmid } = ctx.inputs;
@@ -340,49 +639,89 @@ export const MISSION_TYPES = [
       const verdict = issues.some((i) => i.severity === "critical") ? "blocked" : verification.verdict;
       const status = verdict === "blocked" ? "review" : "published";
       const cap = ctx.settings.get("maxPerTopicPerDay");
-      if (status === "published" && cap > 0 && ctx.archive.publishedToday(topicId) >= cap) throw new PauseSignal("quota", "quota du jour atteint pour ce sujet");
+      if (status === "published" && cap > 0 && ctx.archive.publishedToday(topicId) >= cap)
+        throw new PauseSignal("quota", "quota du jour atteint pour ce sujet");
       ctx.stash.article = assemble(ctx, { verdict, issues, stats: verification.stats });
       return { articleId: `pmid-${pmid}`, status, verdict, issues: issues.length };
     },
     validate: [{ name: "source-identified", check: (_r, ctx) => Boolean(ctx.stash.article.source.pmid && ctx.stash.article.source.url) }],
     commit(ctx, r) {
       const cap = ctx.settings.get("maxPerTopicPerDay");
-      if (r.status === "published" && cap > 0 && ctx.archive.publishedToday(ctx.inputs.topicId) >= cap) throw new PauseSignal("quota", "quota du jour atteint pour ce sujet");
+      if (r.status === "published" && cap > 0 && ctx.archive.publishedToday(ctx.inputs.topicId) >= cap)
+        throw new PauseSignal("quota", "quota du jour atteint pour ce sujet");
       const { claims } = ctx.resultOf(ctx.inputs.from);
       ctx.archive.saveArticle(ctx.stash.article, { status: r.status, verdict: r.verdict, score: ctx.stash.article.ranking?.total, claims });
-      ctx.decide({ kind: "publication", subject: ctx.inputs.pmid, topicId: ctx.inputs.topicId, outcome: r.status, score: ctx.stash.article.ranking?.total ?? null, reasons: { verdict: r.verdict, issues: r.issues } });
-      ctx.emit(r.status === "published" ? "article.published" : "article.review", { articleId: r.articleId, topicId: ctx.inputs.topicId, title: ctx.stash.article.title, verdict: r.verdict });
+      ctx.decide({
+        kind: "publication",
+        subject: ctx.inputs.pmid,
+        topicId: ctx.inputs.topicId,
+        outcome: r.status,
+        score: ctx.stash.article.ranking?.total ?? null,
+        reasons: { verdict: r.verdict, issues: r.issues },
+      });
+      ctx.emit(r.status === "published" ? "article.published" : "article.review", {
+        articleId: r.articleId,
+        topicId: ctx.inputs.topicId,
+        title: ctx.stash.article.title,
+        verdict: r.verdict,
+      });
     },
     next: (ctx) => [{ type: "mnemosyne.index", inputs: studyInputs(ctx) }],
   },
   {
-    type: "mnemosyne.index", civilization: "mnemosyne", agent: "mnemosyne.archivist", priority: 3, deadlineMs: 20_000,
+    type: "mnemosyne.index",
+    civilization: "mnemosyne",
+    agent: "mnemosyne.archivist",
+    priority: 3,
+    deadlineMs: 20_000,
     objective: (i) => `Relier PMID ${i.pmid} à l'atlas`,
-    async run(ctx) { ctx.stash.found = extractEntities(ctx.record()); return { entities: ctx.stash.found.entities.length, relations: ctx.stash.found.relations.length }; },
+    async run(ctx) {
+      ctx.stash.found = extractEntities(ctx.record());
+      return { entities: ctx.stash.found.entities.length, relations: ctx.stash.found.relations.length };
+    },
     commit(ctx, r) {
       const done = ctx.atlas.ingest(ctx.stash.found, { source: `PMID:${ctx.inputs.pmid}` });
       ctx.emit("mnemosyne.linked", { entities: done.created.length, relations: r.relations, pmid: ctx.inputs.pmid });
     },
   },
   {
-    type: "mnemosyne.evaluate", civilization: "mnemosyne", agent: "mnemosyne.assessor", priority: 2, deadlineMs: 60_000, maxAttempts: 1,
+    type: "mnemosyne.evaluate",
+    civilization: "mnemosyne",
+    agent: "mnemosyne.assessor",
+    priority: 2,
+    deadlineMs: 60_000,
+    maxAttempts: 1,
     objective: () => "Évaluer la méthode de classement sur le corpus de test",
-    async run(ctx) { return ctx.use("strategy.propose"); },
+    async run(ctx) {
+      return ctx.use("strategy.propose");
+    },
     commit(ctx, r) {
       const saved = r.params ? ctx.strategies.save(r) : null;
       ctx.decide({ kind: "strategy", subject: saved ? `ranking-v${saved.version}` : "ranking", outcome: r.status, reasons: r });
     },
   },
   {
-    type: "veritas.watch", civilization: "veritas", agent: "veritas.watchman", priority: 4, deadlineMs: 90_000, sources: ["pubmed"],
+    type: "veritas.watch",
+    civilization: "veritas",
+    agent: "veritas.watchman",
+    priority: 4,
+    deadlineMs: 90_000,
+    sources: ["pubmed"],
     objective: () => "Rechercher des rétractations parmi les articles publiés",
     async run(ctx) {
-      const due = ctx.db.all("SELECT a.pmid FROM articles a LEFT JOIN publications p ON p.pmid = a.pmid WHERE a.status = 'published' AND a.pmid IS NOT NULL ORDER BY p.retraction_checked_at IS NOT NULL, p.retraction_checked_at LIMIT 40").map((r) => r.pmid);
+      const due = ctx.db
+        .all(
+          "SELECT a.pmid FROM articles a LEFT JOIN publications p ON p.pmid = a.pmid WHERE a.status = 'published' AND a.pmid IS NOT NULL ORDER BY p.retraction_checked_at IS NOT NULL, p.retraction_checked_at LIMIT 40",
+        )
+        .map((r) => r.pmid);
       ctx.stash.records = due.length ? await ctx.use("pubmed.fetch", due) : [];
       return { checked: due.length, changed: ctx.stash.records.map((r) => ({ pmid: r.pmid, status: retractionStatus(r) })).filter((r) => r.status !== "none") };
     },
     commit(ctx, r) {
-      for (const rec of ctx.stash.records) { ctx.archive.savePublication(rec); ctx.archive.setRetraction(rec.pmid, retractionStatus(rec)); }
+      for (const rec of ctx.stash.records) {
+        ctx.archive.savePublication(rec);
+        ctx.archive.setRetraction(rec.pmid, retractionStatus(rec));
+      }
       for (const c of r.changed.filter((x) => x.status === "retracted")) {
         const row = ctx.db.get("SELECT id FROM articles WHERE pmid = ? AND status = 'published'", c.pmid);
         if (!row) continue;
@@ -393,21 +732,43 @@ export const MISSION_TYPES = [
     },
   },
   {
-    type: "watch.scan", civilization: "discovery", agent: "discovery.harvester", priority: 3, deadlineMs: 120_000, sources: ["pubmed"],
+    type: "watch.scan",
+    civilization: "discovery",
+    agent: "discovery.harvester",
+    priority: 3,
+    deadlineMs: 120_000,
+    sources: ["pubmed"],
     objective: (i) => `Veille : ${i.name ?? i.topicId}`,
     async run(ctx) {
       const { topicId } = ctx.inputs;
-      const { wanted, records, trace } = await harvest(ctx, ctx.topic(), { windows: [30, 180], isKnown: (id) => ctx.archive.isRejected(topicId, id) || Boolean(ctx.db.get("SELECT 1 ok FROM candidates WHERE topic_id = ? AND pmid = ?", topicId, id)) });
-      ctx.stash.ranked = rankAll(records, ctx.topic(), { ...(ctx.strategies.active()?.params ?? {}), now: ctx.now().getTime(), similarity: buildSimilarity(ctx.recentArticles()), knownEntities: ctx.atlas.knownIds() });
+      const { wanted, records, trace } = await harvest(ctx, ctx.topic(), {
+        windows: [30, 180],
+        isKnown: (id) => ctx.archive.isRejected(topicId, id) || Boolean(ctx.db.get("SELECT 1 ok FROM candidates WHERE topic_id = ? AND pmid = ?", topicId, id)),
+      });
+      ctx.stash.ranked = rankAll(records, ctx.topic(), {
+        ...(ctx.strategies.active()?.params ?? {}),
+        now: ctx.now().getTime(),
+        similarity: buildSimilarity(ctx.recentArticles()),
+        knownEntities: ctx.atlas.knownIds(),
+      });
       return { read: records.length, requested: wanted.length, retained: ctx.stash.ranked.filter((r) => r.accepted).length, trace };
     },
     commit(ctx, r) {
       for (const x of ctx.stash.ranked) {
         const { record, ...detail } = x;
         ctx.archive.savePublication(record);
-        ctx.decide({ kind: "ranking", subject: record.pmid, topicId: ctx.inputs.topicId, outcome: x.accepted ? "accepted" : x.exclusion, score: x.total, reasons: detail });
-        if (x.accepted) { ctx.archive.saveCandidate(ctx.inputs.topicId, record.pmid, x); ctx.atlas.ingest(extractEntities(record), { source: `PMID:${record.pmid}` }); }
-        else ctx.archive.reject(ctx.inputs.topicId, record.pmid, x.total, { exclusion: x.exclusion });
+        ctx.decide({
+          kind: "ranking",
+          subject: record.pmid,
+          topicId: ctx.inputs.topicId,
+          outcome: x.accepted ? "accepted" : x.exclusion,
+          score: x.total,
+          reasons: detail,
+        });
+        if (x.accepted) {
+          ctx.archive.saveCandidate(ctx.inputs.topicId, record.pmid, x);
+          ctx.atlas.ingest(extractEntities(record), { source: `PMID:${record.pmid}` });
+        } else ctx.archive.reject(ctx.inputs.topicId, record.pmid, x.total, { exclusion: x.exclusion });
       }
       ctx.kv(`scan:${ctx.inputs.topicId}`, ctx.now().toISOString());
       ctx.emit("watch.found", { retained: r.retained, read: r.read });
@@ -434,13 +795,37 @@ async function editorialStatus(ctx, record) {
 
 /** Représentation sans IA : les phrases porteuses du résumé, citées telles quelles. */
 export function extractiveCanonical(record) {
-  const kindOf = (label) => (/method|design|participants|patients/i.test(label) ? "method" : /result|finding/i.test(label) ? "result" : /conclu|interpretation/i.test(label) ? "conclusion" : /safety/i.test(label) ? "safety" : "context");
+  const kindOf = (label) =>
+    /method|design|participants|patients/i.test(label)
+      ? "method"
+      : /result|finding/i.test(label)
+        ? "result"
+        : /conclu|interpretation/i.test(label)
+          ? "conclusion"
+          : /safety/i.test(label)
+            ? "safety"
+            : "context";
   const labelled = (record.abstractSections ?? []).filter((s) => s.label);
-  const sentences = (labelled.length ? labelled : [{ label: "", text: (record.abstractSections ?? []).map((s) => s.text).join(" ") || record.abstract }]).flatMap((s) => splitSentences(s.text).map((text) => ({ kind: s.label ? kindOf(s.label) : /conclu|suggest|support/i.test(text) ? "conclusion" : /\d/.test(text) ? "result" : "context", text })));
+  const sentences = (
+    labelled.length ? labelled : [{ label: "", text: (record.abstractSections ?? []).map((s) => s.text).join(" ") || record.abstract }]
+  ).flatMap((s) =>
+    splitSentences(s.text).map((text) => ({
+      kind: s.label ? kindOf(s.label) : /conclu|suggest|support/i.test(text) ? "conclusion" : /\d/.test(text) ? "result" : "context",
+      text,
+    })),
+  );
   const chosen = sentences.filter((s) => s.kind !== "context" || /\d/.test(s.text)).slice(0, 10);
   const claims = (chosen.length ? chosen : sentences.slice(0, 5)).map((s) => ({ kind: s.kind, statement: s.text, quote: s.text }));
   const n = sampleSize(record.abstract);
-  return { question: record.title, population: null, sample_size: n?.value ?? null, conclusion: [...sentences].reverse().find((s) => s.kind === "conclusion")?.text ?? null, limitations: [], drugs: [], claims };
+  return {
+    question: record.title,
+    population: null,
+    sample_size: n?.value ?? null,
+    conclusion: [...sentences].reverse().find((s) => s.kind === "conclusion")?.text ?? null,
+    limitations: [],
+    drugs: [],
+    claims,
+  };
 }
 
 function assemble(ctx, { verdict, issues, stats }) {
@@ -455,19 +840,44 @@ function assemble(ctx, { verdict, issues, stats }) {
   const ranking = ctx.db.get("SELECT reasons FROM decisions WHERE kind = 'ranking' AND subject = ? AND topic_id = ? ORDER BY id DESC LIMIT 1", pmid, topicId);
   const study = classifyStudy(record);
   return {
-    id: `pmid-${pmid}`, createdAt: ctx.now().toISOString(), language: primary, languages: Object.keys(content), bodyLanguage: draft.bodyLanguage,
+    id: `pmid-${pmid}`,
+    createdAt: ctx.now().toISOString(),
+    language: primary,
+    languages: Object.keys(content),
+    bodyLanguage: draft.bodyLanguage,
     topic: { id: topicId, label: topic.label[primary] ?? topic.id, labels: topic.label, theme: topic.theme, hue: topic.hue },
-    ...content[primary], content,
+    ...content[primary],
+    content,
     image: { ...image, alt: alts[primary], alts },
-    generator: draft.generator, cycleId: ctx.mission.cycleId,
-    study: { type: study.type, class: study.class, level: study.level, basis: study.basis[0], abstractOnly: true, sample: sampleSize(record.abstract)?.value ?? null },
+    generator: draft.generator,
+    cycleId: ctx.mission.cycleId,
+    study: {
+      type: study.type,
+      class: study.class,
+      level: study.level,
+      basis: study.basis[0],
+      abstractOnly: true,
+      sample: sampleSize(record.abstract)?.value ?? null,
+    },
     canonical: draft.mode === "ai" ? canonical : null,
     figures: findComparisons(record.abstract),
     verification: { verdict, issues, stats },
     ranking: ranking ? (({ total, criteria }) => ({ total, criteria }))(JSON.parse(ranking.reasons)) : null,
     source: {
-      pmid, doi: record.doi, pmcid: record.pmcid, url: record.url, doiUrl: record.doi ? `https://doi.org/${record.doi}` : "", title: record.title, journal: record.journal, journalAbbrev: record.journalAbbrev,
-      pubDate: record.pubDate, entrezDate: record.entrezDate, authors: record.authors, publicationTypes: record.publicationTypes, meshTerms: record.meshTerms, keywords: record.keywords,
+      pmid,
+      doi: record.doi,
+      pmcid: record.pmcid,
+      url: record.url,
+      doiUrl: record.doi ? `https://doi.org/${record.doi}` : "",
+      title: record.title,
+      journal: record.journal,
+      journalAbbrev: record.journalAbbrev,
+      pubDate: record.pubDate,
+      entrezDate: record.entrezDate,
+      authors: record.authors,
+      publicationTypes: record.publicationTypes,
+      meshTerms: record.meshTerms,
+      keywords: record.keywords,
     },
   };
 }

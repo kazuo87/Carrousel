@@ -24,7 +24,9 @@ export class EngineClient extends EventEmitter {
     this.stopping = false;
     this.state = "starting";
     this.child = this.fork();
-    this.readyPromise = new Promise((resolve) => { this.resolveReady = resolve; });
+    this.readyPromise = new Promise((resolve) => {
+      this.resolveReady = resolve;
+    });
     this.child.stdout?.on("data", (d) => this.log(String(d).trimEnd()));
     this.child.stderr?.on("data", (d) => this.log(String(d).trimEnd()));
     this.child.on("message", (m) => this.onMessage(m));
@@ -109,7 +111,10 @@ export class EngineClient extends EventEmitter {
     if (!this.child) return Promise.resolve();
     return new Promise((resolve) => {
       const timer = setTimeout(() => this.child?.kill(), timeoutMs);
-      this.once("stopped", () => { clearTimeout(timer); resolve(); });
+      this.once("stopped", () => {
+        clearTimeout(timer);
+        resolve();
+      });
       this.child.postMessage({ type: "shutdown" });
     });
   }

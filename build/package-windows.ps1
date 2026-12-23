@@ -3,6 +3,8 @@ $ErrorActionPreference = "Stop"
 $release = "dist/release"
 New-Item -ItemType Directory -Force $release | Out-Null
 Copy-Item "dist/CARROUSEL_GENESIS_Setup.exe" $release
+# Exécutable en un seul fichier : se décompresse dans le dossier temporaire, garde ses données à côté de lui.
+Copy-Item "dist/CARROUSEL_GENESIS.exe" $release
 
 # Version portable : dossier autonome, les données restent à côté de l'exécutable.
 $portable = "dist/CARROUSEL_GENESIS_Portable"

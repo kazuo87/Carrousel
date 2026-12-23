@@ -20,7 +20,12 @@ export function measure(orderedLabels, allLabels, k = 5) {
   const top = orderedLabels.slice(0, k);
   const dcg = (list) => list.reduce((n, l, i) => n + (2 ** l - 1) / Math.log2(i + 2), 0);
   const ideal = dcg([...allLabels].sort((a, b) => b - a).slice(0, k));
-  return { precision: orderedLabels.length ? orderedLabels.filter((l) => l >= 2).length / orderedLabels.length : 0, recall: good ? orderedLabels.filter((l) => l >= 2).length / good : 1, precisionAt5: top.filter((l) => l >= 2).length / Math.min(k, Math.max(1, good)), ndcgAt5: ideal ? dcg(top) / ideal : 1 };
+  return {
+    precision: orderedLabels.length ? orderedLabels.filter((l) => l >= 2).length / orderedLabels.length : 0,
+    recall: good ? orderedLabels.filter((l) => l >= 2).length / good : 1,
+    precisionAt5: top.filter((l) => l >= 2).length / Math.min(k, Math.max(1, good)),
+    ndcgAt5: ideal ? dcg(top) / ideal : 1,
+  };
 }
 
 /** Évalue une fonction de classement sur le corpus : `rank(records, topic) → notices retenues, dans l'ordre`. */
@@ -34,17 +39,33 @@ export function evaluate(rank, corpus = loadCorpus()) {
     const label = new Map(set.records.map((r) => [r.pmid, r.label]));
     const group = new Map(set.records.map((r) => [r.pmid, r.duplicateOf ?? r.pmid]));
     const chosen = rank(set.records, topic, Date.parse(corpus.now));
-    rows.push(measure(chosen.map((r) => label.get(r.pmid)), set.records.map((r) => r.label)));
+    rows.push(
+      measure(
+        chosen.map((r) => label.get(r.pmid)),
+        set.records.map((r) => r.label),
+      ),
+    );
     if (chosen.slice(0, 5).some((r) => label.get(r.pmid) >= 2)) covered.push(set.topic);
     const top = chosen.slice(0, 5).map((r) => group.get(r.pmid));
     redundant += top.length - new Set(top).size;
     kept += top.length;
   }
   const mean = (key) => Math.round((rows.reduce((n, r) => n + r[key], 0) / rows.length) * 1000) / 1000;
-  return { precision: mean("precision"), recall: mean("recall"), precisionAt5: mean("precisionAt5"), ndcgAt5: mean("ndcgAt5"), redundancyAt5: kept ? Math.round((redundant / kept) * 1000) / 1000 : 0, topicCoverage: covered.length / corpus.sets.length, sets: rows.length };
+  return {
+    precision: mean("precision"),
+    recall: mean("recall"),
+    precisionAt5: mean("precisionAt5"),
+    ndcgAt5: mean("ndcgAt5"),
+    redundancyAt5: kept ? Math.round((redundant / kept) * 1000) / 1000 : 0,
+    topicCoverage: covered.length / corpus.sets.length,
+    sets: rows.length,
+  };
 }
 
-export const rankWith = (params) => (records, topic, now) => rankAll(records, topic, { ...params, now }).filter((r) => r.accepted).map((r) => r.record);
+export const rankWith = (params) => (records, topic, now) =>
+  rankAll(records, topic, { ...params, now })
+    .filter((r) => r.accepted)
+    .map((r) => r.record);
 
 export class Strategies {
   constructor({ db, bus, now = () => new Date() }) {
@@ -55,7 +76,13 @@ export class Strategies {
     if (this.db.get("SELECT 1 ok FROM strategies WHERE kind = 'ranking'")) return;
     const at = this.now().toISOString();
     const params = { weights: DEFAULT_WEIGHTS, thresholds: DEFAULT_THRESHOLDS };
-    this.db.run("INSERT INTO strategies (kind, version, params, status, rationale, metrics, created_by, created_at, activated_at) VALUES ('ranking', 1, ?, 'active', 'initiale', ?, 'fondation', ?, ?)", json.text(params), json.text(evaluate(rankWith(params))), at, at);
+    this.db.run(
+      "INSERT INTO strategies (kind, version, params, status, rationale, metrics, created_by, created_at, activated_at) VALUES ('ranking', 1, ?, 'active', 'initiale', ?, 'fondation', ?, ?)",
+      json.text(params),
+      json.text(evaluate(rankWith(params))),
+      at,
+      at,
+    );
   }
 
   active(kind = "ranking") {
@@ -64,14 +91,31 @@ export class Strategies {
   }
 
   list() {
-    return this.db.all("SELECT * FROM strategies ORDER BY kind, version DESC").map((r) => ({ id: r.id, kind: r.kind, version: r.version, status: r.status, params: json.parse(r.params), metrics: json.parse(r.metrics), rationale: r.rationale, createdBy: r.created_by, createdAt: r.created_at, activatedAt: r.activated_at }));
+    return this.db
+      .all("SELECT * FROM strategies ORDER BY kind, version DESC")
+      .map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        version: r.version,
+        status: r.status,
+        params: json.parse(r.params),
+        metrics: json.parse(r.metrics),
+        rationale: r.rationale,
+        createdBy: r.created_by,
+        createdAt: r.created_at,
+        activatedAt: r.activated_at,
+      }));
   }
 
   /** Retours utilisateur rapprochés des notes par critère au moment du classement. */
   signals() {
-    return this.db.all(
-      `SELECT f.kind, d.reasons FROM feedback f JOIN articles a ON a.id = f.article_id JOIN decisions d ON d.kind = 'ranking' AND d.subject = a.pmid AND d.outcome = 'accepted'
-       WHERE f.kind IN ('useful','irrelevant') GROUP BY f.id`).map((r) => ({ good: r.kind === "useful", criteria: json.parse(r.reasons, {}).criteria })).filter((s) => s.criteria);
+    return this.db
+      .all(
+        `SELECT f.kind, d.reasons FROM feedback f JOIN articles a ON a.id = f.article_id JOIN decisions d ON d.kind = 'ranking' AND d.subject = a.pmid AND d.outcome = 'accepted'
+       WHERE f.kind IN ('useful','irrelevant') GROUP BY f.id`,
+      )
+      .map((r) => ({ good: r.kind === "useful", criteria: json.parse(r.reasons, {}).criteria }))
+      .filter((s) => s.criteria);
   }
 
   /** Cherche une pondération qui sépare mieux les articles jugés utiles des autres, sans s'éloigner de plus de 10 points. Calcul seul, rien n'est écrit. */
@@ -82,11 +126,13 @@ export class Strategies {
     const bad = signals.filter((s) => !s.good);
     if (signals.length < minSignals || !good.length || !bad.length) return { status: "insufficient", signals: signals.length, needed: minSignals };
     const mean = (list, c) => list.reduce((n, s) => n + (s.criteria[c]?.score ?? 0), 0) / list.length;
-    const raw = Object.fromEntries(CRITERIA.map((c) => {
-      const base = current.params.weights[c];
-      const shift = Math.max(-0.1, Math.min(0.1, (mean(good, c) - mean(bad, c)) * 0.25));
-      return [c, Math.max(0.02, base + shift)];
-    }));
+    const raw = Object.fromEntries(
+      CRITERIA.map((c) => {
+        const base = current.params.weights[c];
+        const shift = Math.max(-0.1, Math.min(0.1, (mean(good, c) - mean(bad, c)) * 0.25));
+        return [c, Math.max(0.02, base + shift)];
+      }),
+    );
     const sum = Object.values(raw).reduce((a, b) => a + b, 0);
     const weights = Object.fromEntries(CRITERIA.map((c) => [c, Math.round((raw[c] / sum) * 1000) / 1000]));
     if (CRITERIA.every((c) => Math.abs(weights[c] - current.params.weights[c]) < 0.005)) return { status: "unchanged", signals: signals.length };
@@ -100,8 +146,15 @@ export class Strategies {
   /** Enregistre une proposition évaluée. Elle reste inactive. */
   save({ status, params, metrics, baseline, signals }) {
     const version = this.db.get("SELECT max(version) v FROM strategies WHERE kind = 'ranking'").v + 1;
-    const { lastInsertRowid } = this.db.run("INSERT INTO strategies (kind, version, params, status, rationale, metrics, created_by, created_at) VALUES ('ranking', ?, ?, ?, ?, ?, 'mnemosyne.assessor', ?)",
-      version, json.text(params), status, json.text({ signals, baseline }), json.text(metrics), this.now().toISOString());
+    const { lastInsertRowid } = this.db.run(
+      "INSERT INTO strategies (kind, version, params, status, rationale, metrics, created_by, created_at) VALUES ('ranking', ?, ?, ?, ?, ?, 'mnemosyne.assessor', ?)",
+      version,
+      json.text(params),
+      status,
+      json.text({ signals, baseline }),
+      json.text(metrics),
+      this.now().toISOString(),
+    );
     return { id: Number(lastInsertRowid), version };
   }
 

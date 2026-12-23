@@ -16,24 +16,64 @@ const cleanPath = process.argv.includes("--clean-path");
 const dataDir = path.join(out, "données é عربي");
 fs.rmSync(dataDir, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
-const VIEWS = ["genesis", "council", "radar", "carrousel", "molecules", "clinical", "evidence", "visual", "universe", "agents", "missions", "memory", "costs", "health", "settings"];
+const VIEWS = [
+  "genesis",
+  "council",
+  "radar",
+  "carrousel",
+  "molecules",
+  "clinical",
+  "evidence",
+  "visual",
+  "universe",
+  "agents",
+  "missions",
+  "memory",
+  "costs",
+  "health",
+  "settings",
+];
 const FAKE_KEY = `sk-ant-api03-${"EssaiCleInvalide".repeat(4)}`;
 const mock = live ? null : await startMockSources();
 const env = { ...(mock?.env ?? {}), GENESIS_ENV_INTERVAL_MINUTES: live ? "0.4" : "0.05" };
 const report = { exe: process.env.GENESIS_EXE ?? "développement", live, cleanPath, startedAt: new Date().toISOString(), steps: [], measures: {} };
-const step = (name, detail) => { report.steps.push({ name, detail }); console.log(`OK  ${name}${detail ? ` : ${detail}` : ""}`); };
+const step = (name, detail) => {
+  report.steps.push({ name, detail });
+  console.log(`OK  ${name}${detail ? ` : ${detail}` : ""}`);
+};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const api = (app, p) => app.page.evaluate((x) => fetch(x).then((r) => r.json()), p);
-const go = async (app, v) => { await app.page.evaluate((x) => { location.hash = `#/${x}`; }, v); await app.page.waitForFunction((x) => location.hash.startsWith(`#/${x}`) && document.querySelector("#main").childElementCount > 0, v.split("?")[0]); await sleep(700); };
+const go = async (app, v) => {
+  await app.page.evaluate((x) => {
+    location.hash = `#/${x}`;
+  }, v);
+  await app.page.waitForFunction((x) => location.hash.startsWith(`#/${x}`) && document.querySelector("#main").childElementCount > 0, v.split("?")[0]);
+  await sleep(700);
+};
 
 /** Mémoire et temps processeur de tous les processus de l'application. */
 function usage(pid) {
   if (process.platform === "win32") {
     const name = path.basename(process.env.GENESIS_EXE ?? "electron.exe", ".exe");
-    const text = execFileSync("powershell", ["-NoProfile", "-Command", `$p = Get-Process ${name}; "$(($p | Measure-Object WorkingSet64 -Sum).Sum) $(($p | Measure-Object CPU -Sum).Sum) $($p.Count)"`], { encoding: "utf8" }).trim().replace(/,/g, ".").split(" ");
+    const text = execFileSync(
+      "powershell",
+      [
+        "-NoProfile",
+        "-Command",
+        `$p = Get-Process ${name}; "$(($p | Measure-Object WorkingSet64 -Sum).Sum) $(($p | Measure-Object CPU -Sum).Sum) $($p.Count)"`,
+      ],
+      { encoding: "utf8" },
+    )
+      .trim()
+      .replace(/,/g, ".")
+      .split(" ");
     return { memoryMb: Math.round(Number(text[0]) / 1048576), cpuS: Number(text[1]), processes: Number(text[2]) };
   }
-  const rows = execFileSync("ps", ["-eo", "pid,ppid,rss,cputimes"], { encoding: "utf8" }).trim().split("\n").slice(1).map((l) => l.trim().split(/\s+/).map(Number));
+  const rows = execFileSync("ps", ["-eo", "pid,ppid,rss,cputimes"], { encoding: "utf8" })
+    .trim()
+    .split("\n")
+    .slice(1)
+    .map((l) => l.trim().split(/\s+/).map(Number));
   const ids = new Set([pid]);
   for (let i = 0; i < 6; i++) for (const [p, pp] of rows) if (ids.has(pp)) ids.add(p);
   const own = rows.filter(([p]) => ids.has(p));
@@ -52,11 +92,25 @@ try {
   const wanted = live ? 3 : 4;
   const limit = Date.now() + (live ? 240_000 : 60_000);
   let state;
-  do { await sleep(1000); state = await api(app, "/api/genesis/state"); } while (state.counts.articles < wanted && Date.now() < limit);
+  do {
+    await sleep(1000);
+    state = await api(app, "/api/genesis/state");
+  } while (state.counts.articles < wanted && Date.now() < limit);
   assert.ok(state.counts.articles >= 1, `aucun article : ${JSON.stringify(state.missions)}`);
-  for (const id of ["council", "discovery", "molecularis", "clinica", "veritas", "scriptoria", "visualis", "mnemosyne"]) assert.ok(state.civilizations.find((c) => c.id === id).stats.completed > 0, `${id} n'a rien accompli`);
-  report.articles = (await api(app, "/api/articles?limit=20")).articles.map((a) => ({ id: a.id, title: a.source.title, journal: a.source.journal, topic: a.topic.id, study: a.study.type, verdict: a.verdict }));
-  step(live ? "recherche PubMed réelle" : "cycle complet", `${state.counts.articles} article(s), ${state.counts.publications} publications lues, ${state.counts.relations} relations, huit civilisations actives`);
+  for (const id of ["council", "discovery", "molecularis", "clinica", "veritas", "scriptoria", "visualis", "mnemosyne"])
+    assert.ok(state.civilizations.find((c) => c.id === id).stats.completed > 0, `${id} n'a rien accompli`);
+  report.articles = (await api(app, "/api/articles?limit=20")).articles.map((a) => ({
+    id: a.id,
+    title: a.source.title,
+    journal: a.source.journal,
+    topic: a.topic.id,
+    study: a.study.type,
+    verdict: a.verdict,
+  }));
+  step(
+    live ? "recherche PubMed réelle" : "cycle complet",
+    `${state.counts.articles} article(s), ${state.counts.publications} publications lues, ${state.counts.relations} relations, huit civilisations actives`,
+  );
   const health = await api(app, "/api/health");
   report.sources = health.sources.map(({ label, ok, failed, avgMs, lastError }) => ({ label, ok, failed, avgMs, lastError }));
   assert.equal(health.database.integrity, "ok");
@@ -70,7 +124,11 @@ try {
     await app.page.waitForFunction((l) => document.documentElement.lang === l, lang);
     for (const v of VIEWS) {
       await go(app, v);
-      const r = await app.page.evaluate(() => ({ over: document.querySelector("#main").scrollWidth - document.querySelector("#main").clientWidth, h1: document.querySelector("h1")?.textContent, dir: document.documentElement.dir }));
+      const r = await app.page.evaluate(() => ({
+        over: document.querySelector("#main").scrollWidth - document.querySelector("#main").clientWidth,
+        h1: document.querySelector("h1")?.textContent,
+        dir: document.documentElement.dir,
+      }));
       assert.ok(r.h1 && r.over <= 1, `${v} (${lang}) : titre « ${r.h1} », débordement ${r.over}`);
       assert.equal(r.dir, lang === "ar" ? "rtl" : "ltr");
       if (lang === "fr" || ["genesis", "carrousel", "radar", "evidence"].includes(v)) await app.page.screenshot({ path: path.join(out, `${v}-${lang}.png`) });
@@ -81,8 +139,20 @@ try {
 
   // Isolation et coffre.
   const isolation = await app.page.evaluate(async () => ({
-    node: [typeof require, typeof process, typeof module].join(), bridge: Object.keys(window.genesis).sort().join(), traversal: (await fetch("/images/..%2f..%2fvault.json").catch(() => ({ status: 0 }))).status, unknown: (await window.genesis.request("POST", "/api/secret")).status,
-    outside: await fetch("https://example.com/").then(() => "joint", () => "coupé"), inline: await new Promise((r) => { const s = document.createElement("script"); s.textContent = "window.__inline = 1"; document.head.append(s); setTimeout(() => r(window.__inline ?? "bloqué"), 50); }),
+    node: [typeof require, typeof process, typeof module].join(),
+    bridge: Object.keys(window.genesis).sort().join(),
+    traversal: (await fetch("/images/..%2f..%2fvault.json").catch(() => ({ status: 0 }))).status,
+    unknown: (await window.genesis.request("POST", "/api/secret")).status,
+    outside: await fetch("https://example.com/").then(
+      () => "joint",
+      () => "coupé",
+    ),
+    inline: await new Promise((r) => {
+      const s = document.createElement("script");
+      s.textContent = "window.__inline = 1";
+      document.head.append(s);
+      setTimeout(() => r(window.__inline ?? "bloqué"), 50);
+    }),
   }));
   assert.equal(isolation.node, "undefined,undefined,undefined");
   assert.ok([400, 404].includes(isolation.traversal));
@@ -100,22 +170,50 @@ try {
     assert.equal(JSON.stringify(await app.page.evaluate(() => window.genesis.desktop.status())).includes("EssaiCle"), false);
     // Une clé bien formée mais invalide : Anthropic la refuse, rien n'est dépensé, le moteur attend.
     await app.page.evaluate(() => window.genesis.request("POST", "/api/run"));
-    let ai; const end = Date.now() + 40_000;
-    do { await sleep(1000); ai = (await api(app, "/api/health")).ai.status; } while (ai === "ready" && Date.now() < end);
+    let ai;
+    const end = Date.now() + 40_000;
+    do {
+      await sleep(1000);
+      ai = (await api(app, "/api/health")).ai.status;
+    } while (ai === "ready" && Date.now() < end);
     const spent = (await api(app, "/api/treasury")).spent.today;
     report.invalidKey = { status: ai, spent };
-    if (ai === "rejected") { assert.equal(spent, 0); step("clé invalide", "refusée par Anthropic, 0 $ dépensé, missions en pause"); } else step("clé invalide", `service Anthropic non joint (${ai}), dépense comptée ${spent} $`);
-    await go(app, "health"); await app.page.screenshot({ path: path.join(out, "cle-refusee.png") });
+    if (ai === "rejected") {
+      assert.equal(spent, 0);
+      step("clé invalide", "refusée par Anthropic, 0 $ dépensé, missions en pause");
+    } else step("clé invalide", `service Anthropic non joint (${ai}), dépense comptée ${spent} $`);
+    await go(app, "health");
+    await app.page.screenshot({ path: path.join(out, "cle-refusee.png") });
     assert.ok((await app.page.evaluate(() => window.genesis.desktop.setSecret("anthropic", ""))).ok);
   } else step("coffre", `chiffrement du système indisponible sur cette machine : la clé n'est pas enregistrée (${put.error})`);
 
   // Fluidité et consommation.
   await go(app, "genesis");
-  report.measures.fps = await app.page.evaluate(async () => { const { app: a } = await import("/lib/app.js"); for (let i = 0; i < 40; i++) a.stage.flight("discovery", "veritas"); let n = 0; const t = performance.now(); while (performance.now() - t < 1500) { await new Promise(requestAnimationFrame); n++; } return Math.round(n / 1.5); });
+  report.measures.fps = await app.page.evaluate(async () => {
+    const { app: a } = await import("/lib/app.js");
+    for (let i = 0; i < 40; i++) a.stage.flight("discovery", "veritas");
+    let n = 0;
+    const t = performance.now();
+    while (performance.now() - t < 1500) {
+      await new Promise(requestAnimationFrame);
+      n++;
+    }
+    return Math.round(n / 1.5);
+  });
   await sleep(24_000); // la scène s'endort après vingt secondes sans geste ni événement
-  const a = usage(app.child.pid); const t = Date.now(); await sleep(8000); const b = usage(app.child.pid);
-  Object.assign(report.measures, { memoryMb: b.memoryMb, processes: b.processes, idleCpuPercentOfOneCore: Math.round(((b.cpuS - a.cpuS) / ((Date.now() - t) / 1000)) * 1000) / 10 });
-  step("mesures", `${report.measures.fps} images/s en animation, ${b.memoryMb} Mo pour ${b.processes} processus, ${report.measures.idleCpuPercentOfOneCore} % d'un cœur au repos`);
+  const a = usage(app.child.pid);
+  const t = Date.now();
+  await sleep(8000);
+  const b = usage(app.child.pid);
+  Object.assign(report.measures, {
+    memoryMb: b.memoryMb,
+    processes: b.processes,
+    idleCpuPercentOfOneCore: Math.round(((b.cpuS - a.cpuS) / ((Date.now() - t) / 1000)) * 1000) / 10,
+  });
+  step(
+    "mesures",
+    `${report.measures.fps} images/s en animation, ${b.memoryMb} Mo pour ${b.processes} processus, ${report.measures.idleCpuPercentOfOneCore} % d'un cœur au repos`,
+  );
   assert.deepEqual(app.errors, [], "console de l'interface");
 
   // Arrêt propre, relance sans perte.
@@ -130,7 +228,8 @@ try {
   step("arrêt et relance", `${after.length} article(s) retrouvés, aucun doublon, langue conservée`);
 
   // Arrêt brutal : le moteur retrouve une base saine.
-  app.child.kill("SIGKILL"); await sleep(1500);
+  app.child.kill("SIGKILL");
+  await sleep(1500);
   app = await launchApp({ dataDir, env, cleanPath });
   await app.page.waitForSelector(".genesis h1", { timeout: 25_000 });
   const again = await api(app, "/api/health");
@@ -140,7 +239,16 @@ try {
 
   // Aucun secret dans ce qui est écrit sur le disque.
   const leaks = [];
-  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => { const f = path.join(d, e.name); if (e.isDirectory()) return walk(f); try { if (fs.readFileSync(f).includes("EssaiCleInvalide")) leaks.push(path.relative(dataDir, f)); } catch { /* fichier verrouillé */ } });
+  const walk = (d) =>
+    fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
+      const f = path.join(d, e.name);
+      if (e.isDirectory()) return walk(f);
+      try {
+        if (fs.readFileSync(f).includes("EssaiCleInvalide")) leaks.push(path.relative(dataDir, f));
+      } catch {
+        /* fichier verrouillé */
+      }
+    });
   walk(dataDir);
   assert.deepEqual(leaks, []);
   step("aucune clé en clair sur le disque");

@@ -12,8 +12,19 @@ import { closeAll, openWorld } from "./world.js";
 after(closeAll);
 
 const legacyArticle = (n, extra = {}) => ({
-  id: `pmid-${n}`, createdAt: `2026-10-0${1 + (n % 3)}T23:30:00.000Z`, language: "fr", topic: { id: "peptides", label: "Peptides" }, title: `Titre ${n}`, summary: "Résumé n° " + n, sections: [{ heading: "A", content: "Contenu" }],
-  keyPoints: ["Un"], tags: [], image: { file: `pmid-${n}.svg`, url: `/images/pmid-${n}.svg`, alt: "", provider: "svg" }, generator: "extractive", source: { pmid: String(n), doi: `10.1/${n}`, title: `Source title ${n}` }, ...extra,
+  id: `pmid-${n}`,
+  createdAt: `2026-10-0${1 + (n % 3)}T23:30:00.000Z`,
+  language: "fr",
+  topic: { id: "peptides", label: "Peptides" },
+  title: `Titre ${n}`,
+  summary: "Résumé n° " + n,
+  sections: [{ heading: "A", content: "Contenu" }],
+  keyPoints: ["Un"],
+  tags: [],
+  image: { file: `pmid-${n}.svg`, url: `/images/pmid-${n}.svg`, alt: "", provider: "svg" },
+  generator: "extractive",
+  source: { pmid: String(n), doi: `10.1/${n}`, title: `Source title ${n}` },
+  ...extra,
 });
 
 async function legacyFolder(articles = [legacyArticle(1), legacyArticle(2), legacyArticle(3)]) {
@@ -21,11 +32,21 @@ async function legacyFolder(articles = [legacyArticle(1), legacyArticle(2), lega
   fs.mkdirSync(t.images, { recursive: true });
   for (const a of articles) fs.writeFileSync(path.join(t.images, a.image.file), `<svg id="${a.id}"/>`);
   fs.writeFileSync(path.join(t.dir, "articles.json"), JSON.stringify(articles));
-  fs.writeFileSync(path.join(t.dir, "seen.json"), JSON.stringify({ pmids: ["1", "2", "3", "77"], dois: ["10.1/1", "10.9/ABC"], titles: ["source title 1"], rejected: { peptides: ["500", "501"] } }));
+  fs.writeFileSync(
+    path.join(t.dir, "seen.json"),
+    JSON.stringify({ pmids: ["1", "2", "3", "77"], dois: ["10.1/1", "10.9/ABC"], titles: ["source title 1"], rejected: { peptides: ["500", "501"] } }),
+  );
   fs.writeFileSync(path.join(t.dir, "state.json"), JSON.stringify({ topicCursor: 4 }));
   return t;
 }
-const hash = (dir) => ["articles.json", "seen.json", "state.json", "images/pmid-1.svg"].map((f) => createHash("sha256").update(fs.readFileSync(path.join(dir, f))).digest("hex")).join();
+const hash = (dir) =>
+  ["articles.json", "seen.json", "state.json", "images/pmid-1.svg"]
+    .map((f) =>
+      createHash("sha256")
+        .update(fs.readFileSync(path.join(dir, f)))
+        .digest("hex"),
+    )
+    .join();
 
 test("migrations : copie de sauvegarde avant changement, retour arrière intact si une étape échoue", async () => {
   const t = await tmpDir();
@@ -106,7 +127,13 @@ test("import : un fichier illisible est signalé et n'empêche pas de reprendre 
 });
 
 test("recherche plein texte : accents, arabe, préfixe, et aucune syntaxe interprétée", async () => {
-  const src = await legacyFolder([legacyArticle(1, { title: "Résistance à la céfidérocol", content: { ar: { title: "مقاومة المضادات", summary: "ملخص", sections: [], keyPoints: [], tags: [] } } }), legacyArticle(2)]);
+  const src = await legacyFolder([
+    legacyArticle(1, {
+      title: "Résistance à la céfidérocol",
+      content: { ar: { title: "مقاومة المضادات", summary: "ملخص", sections: [], keyPoints: [], tags: [] } },
+    }),
+    legacyArticle(2),
+  ]);
   const w = await openWorld({ importFrom: src.dir });
   const find = (q) => w.g.archive.articles({ q }).articles.map((a) => a.id);
   assert.deepEqual(find("cefid"), ["pmid-1"]);

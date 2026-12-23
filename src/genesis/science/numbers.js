@@ -22,28 +22,81 @@ export function normalizeText(text) {
 /** Unités reconnues, ramenées à un code commun aux trois langues. */
 const UNITS = [
   ["%", "%|percent(?:age points?)?|per cent|pour ?cent|points? de pourcentage|بالمئة|بالمائة|في المئة|في المائة|نقطة مئوية"],
-  ["mg/kg", "mg\\/kg|mg kg⁻¹|ملغ\\/كغ|مجم\\/كجم"], ["mg/dL", "mg\\/dl"], ["mmol/mol", "mmol\\/mol"], ["mmol/L", "mmol\\/l"],
-  ["kg/m²", "kg\\/m²"], ["ng/mL", "ng\\/ml"], ["µg/mL", "[µμ]g\\/ml"], ["mg/mL", "mg\\/ml"], ["µg/kg", "[µμ]g\\/kg"],
-  ["µg", "[µμ]g|mcg|micrograms?|microgrammes?|ميكروغرام"], ["mg", "mg|milligrams?|milligrammes?|ملغ|ملغم|مجم|ملليغرام|مليغرام"],
-  ["kg", "kg|kilograms?|kilogrammes?|كغ|كجم|كيلوغرام"], ["ng", "ng|nanograms?"], ["g", "g|grams?|grammes?|غرام"],
-  ["mL", "ml|milliliters?|millilitres?|مل|ملليلتر"], ["L", "l|liters?|litres?|لتر"],
-  ["nM", "nm|nanomolaires?|نانومولار"], ["µM", "[µμ]m"], ["pM", "pm"], ["mm", "mm"], ["nm", "nanom[eè]tres?|nanometers?"],
-  ["hour", "h|hours?|hrs?|heures?|ساعة|ساعات"], ["day", "d|days?|jours?|j|يوم|يومًا|يوما|أيام"],
-  ["week", "wk|wks|weeks?|semaines?|sem|أسبوع|أسبوعًا|أسبوعا|أسابيع"], ["month", "mo|months?|mois|شهر|شهرًا|شهرا|أشهر|شهور"],
+  ["mg/kg", "mg\\/kg|mg kg⁻¹|ملغ\\/كغ|مجم\\/كجم"],
+  ["mg/dL", "mg\\/dl"],
+  ["mmol/mol", "mmol\\/mol"],
+  ["mmol/L", "mmol\\/l"],
+  ["kg/m²", "kg\\/m²"],
+  ["ng/mL", "ng\\/ml"],
+  ["µg/mL", "[µμ]g\\/ml"],
+  ["mg/mL", "mg\\/ml"],
+  ["µg/kg", "[µμ]g\\/kg"],
+  ["µg", "[µμ]g|mcg|micrograms?|microgrammes?|ميكروغرام"],
+  ["mg", "mg|milligrams?|milligrammes?|ملغ|ملغم|مجم|ملليغرام|مليغرام"],
+  ["kg", "kg|kilograms?|kilogrammes?|كغ|كجم|كيلوغرام"],
+  ["ng", "ng|nanograms?"],
+  ["g", "g|grams?|grammes?|غرام"],
+  ["mL", "ml|milliliters?|millilitres?|مل|ملليلتر"],
+  ["L", "l|liters?|litres?|لتر"],
+  ["nM", "nm|nanomolaires?|نانومولار"],
+  ["µM", "[µμ]m"],
+  ["pM", "pm"],
+  ["mm", "mm"],
+  ["nm", "nanom[eè]tres?|nanometers?"],
+  ["hour", "h|hours?|hrs?|heures?|ساعة|ساعات"],
+  ["day", "d|days?|jours?|j|يوم|يومًا|يوما|أيام"],
+  ["week", "wk|wks|weeks?|semaines?|sem|أسبوع|أسبوعًا|أسبوعا|أسابيع"],
+  ["month", "mo|months?|mois|شهر|شهرًا|شهرا|أشهر|شهور"],
   ["year", "yr|yrs|years?|ans?|années?|سنة|سنوات|عام|عامًا|عاما|أعوام"],
 ];
 const UNIT_RES = UNITS.map(([code, src]) => [code, new RegExp(`^${SPACE}?[-–]?(?:${src})(?![\\p{L}\\p{N}])`, "iu")]);
 
 /** Repères temporels placés avant le nombre : « week 26 », « à la semaine 26 », « الأسبوع 26 ». */
 const LEADING = [
-  ["week", /(?:weeks?|semaines?|الأسبوع|أسبوع)\s*$/iu], ["month", /(?:months?|mois|الشهر|شهر)\s*$/iu],
-  ["day", /(?:days?|jours?|اليوم|يوم)\s*$/iu], ["year", /(?:years?|années?|العام|السنة|سنة)\s*$/iu],
+  ["week", /(?:weeks?|semaines?|الأسبوع|أسبوع)\s*$/iu],
+  ["month", /(?:months?|mois|الشهر|شهر)\s*$/iu],
+  ["day", /(?:days?|jours?|اليوم|يوم)\s*$/iu],
+  ["year", /(?:years?|années?|العام|السنة|سنة)\s*$/iu],
 ];
 
 const WORDS = {
-  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13,
-  fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50,
-  sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, half: 50, third: 3, quarter: 4, once: 1, twice: 2, single: 1, double: 2, triple: 3,
+  zero: 0,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
+  hundred: 100,
+  half: 50,
+  third: 3,
+  quarter: 4,
+  once: 1,
+  twice: 2,
+  single: 1,
+  double: 2,
+  triple: 3,
 };
 
 function parseNumeral(raw, lang) {
@@ -72,7 +125,8 @@ export function extractNumbers(input, lang = "en") {
     const before = text.slice(Math.max(0, start - 2), start);
     // Partie d'un identifiant : lettre collée, ou lettre puis trait d'union (GLP-1, IL-6). « p=0.05 » reste un nombre.
     if (/[\p{L}_]$/u.test(before) || (/\p{L}[-–]$/u.test(before) && !/^\d+[.,]\d/.test(m[0]))) continue;
-    if (/^\p{Lu}/u.test(text.slice(end, end + 1)) && !/^(?:[KMG]?[gLM]|°|C\b)/.test(text.slice(end, end + 2)) && /^\p{L}\d/u.test(text.slice(end, end + 2))) continue;
+    if (/^\p{Lu}/u.test(text.slice(end, end + 1)) && !/^(?:[KMG]?[gLM]|°|C\b)/.test(text.slice(end, end + 2)) && /^\p{L}\d/u.test(text.slice(end, end + 2)))
+      continue;
     let { value, decimals } = parseNumeral(m[0], lang);
     if (!Number.isFinite(value)) continue;
     let raw = m[0];
@@ -107,7 +161,9 @@ export function extractNumbers(input, lang = "en") {
 /** Valeurs écrites en toutes lettres dans la source anglaise (« two groups », « twenty-four weeks »). */
 export function wordNumbers(text) {
   const out = new Set();
-  const tokens = String(text ?? "").toLowerCase().split(/[^a-z]+/);
+  const tokens = String(text ?? "")
+    .toLowerCase()
+    .split(/[^a-z]+/);
   for (let i = 0; i < tokens.length; i++) {
     const v = WORDS[tokens[i]];
     if (v === undefined) continue;

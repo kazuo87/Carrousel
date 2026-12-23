@@ -29,12 +29,17 @@ export class AnthropicProvider {
     this.fallbacks = true;
   }
 
-  get ready() { return Boolean(this.client); }
+  get ready() {
+    return Boolean(this.client);
+  }
 
   /** @returns {Promise<{data: object, model: string, usage: object, usd: number}>} */
   async generate({ model, system, prompt, schema, maxTokens, effort, signal }) {
     const params = {
-      model, max_tokens: maxTokens, system, messages: [{ role: "user", content: prompt }],
+      model,
+      max_tokens: maxTokens,
+      system,
+      messages: [{ role: "user", content: prompt }],
       output_config: { effort, format: { type: "json_schema", schema } },
     };
     if (this.fallbacks && !MODELS[model]?.noServerFallback) {
@@ -57,7 +62,10 @@ export class AnthropicProvider {
     if (response.stop_reason === "refusal") throw new AiError("refusal", `refus du modèle (${response.stop_details?.category ?? "sans catégorie"})`, billed);
     if (response.stop_reason === "max_tokens") throw new AiError("truncated", `réponse tronquée à ${maxTokens} jetons`, billed);
     if (response.stop_reason === "schema_enforcement_failed") throw new AiError("schema", "réponse non conforme au schéma", billed);
-    const text = (response.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("");
+    const text = (response.content ?? [])
+      .filter((b) => b.type === "text")
+      .map((b) => b.text)
+      .join("");
     try {
       return { data: JSON.parse(text), ...billed };
     } catch {
@@ -71,8 +79,10 @@ function toAiError(err, signal) {
   // Interruption en cours de génération : la facturation est possible et son montant inconnu.
   if (signal?.aborted || err instanceof Anthropic.APIUserAbortError) return new AiError("aborted", "requête interrompue", { usd: null });
   if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) return new AiError("auth", "clé Anthropic refusée");
-  if (err instanceof Anthropic.RateLimitError) return new AiError("rate-limit", "limite de débit atteinte", { retryAfterMs: Math.min(600, Number(err.headers?.get?.("retry-after")) || 60) * 1000 });
-  if (err instanceof Anthropic.BadRequestError) return new AiError(/credit balance|billing/i.test(err.message) ? "billing" : "request", err.message.slice(0, 300));
+  if (err instanceof Anthropic.RateLimitError)
+    return new AiError("rate-limit", "limite de débit atteinte", { retryAfterMs: Math.min(600, Number(err.headers?.get?.("retry-after")) || 60) * 1000 });
+  if (err instanceof Anthropic.BadRequestError)
+    return new AiError(/credit balance|billing/i.test(err.message) ? "billing" : "request", err.message.slice(0, 300));
   if (err instanceof Anthropic.APIConnectionTimeoutError) return new AiError("network", "délai dépassé", { usd: null });
   if (err instanceof Anthropic.APIConnectionError) return new AiError("network", "Anthropic injoignable");
   if (err instanceof Anthropic.APIError) return new AiError("server", `erreur du service (${err.status ?? "?"})`);

@@ -28,7 +28,9 @@ export function readLegacy(dir) {
     }
   }
   if (!Object.keys(raw).length) return { found: false, problems };
-  const fingerprint = createHash("sha256").update(FILES.map((n) => raw[n]?.text ?? "").join("\0")).digest("hex");
+  const fingerprint = createHash("sha256")
+    .update(FILES.map((n) => raw[n]?.text ?? "").join("\0"))
+    .digest("hex");
   const articles = Array.isArray(raw["articles.json"]?.data) ? raw["articles.json"].data.filter((a) => a?.id).map(migrateArticle) : [];
   return { found: true, dir, fingerprint, articles, seen: raw["seen.json"]?.data ?? {}, state: raw["state.json"]?.data ?? {}, problems };
 }
@@ -52,14 +54,36 @@ export function importLegacy(database, legacy, { imagesDir, timeZone, now = () =
       const done = database.run(
         `INSERT INTO articles (id, pmid, doi, title_key, topic_id, created_at, day_key, status, generator, origin, score, verdict, image_file, body)
          VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?, 'import', ?, 'non vérifié', ?, ?) ON CONFLICT(id) DO NOTHING`,
-        a.id, src.pmid ?? null, src.doi?.toLowerCase() || null, src.title ? titleFingerprint(src.title) : null, a.topic?.id ?? "inconnu",
-        a.createdAt ?? at, day, a.generator ?? null, a.relevance?.score ?? null, a.image?.file ?? null, json.text(a),
+        a.id,
+        src.pmid ?? null,
+        src.doi?.toLowerCase() || null,
+        src.title ? titleFingerprint(src.title) : null,
+        a.topic?.id ?? "inconnu",
+        a.createdAt ?? at,
+        day,
+        a.generator ?? null,
+        a.relevance?.score ?? null,
+        a.image?.file ?? null,
+        json.text(a),
       );
-      if (!done.changes) { already += 1; continue; }
+      if (!done.changes) {
+        already += 1;
+        continue;
+      }
       inserted += 1;
       database.run("INSERT INTO articles_fts (id, title, body) VALUES (?, ?, ?)", a.id, searchTitle(a), searchBody(a));
-      database.run("INSERT OR IGNORE INTO publication_ledger (day_key, topic_id, article_id, at) VALUES (?, ?, ?, ?)", day, a.topic?.id ?? "inconnu", a.id, a.createdAt ?? at);
-      for (const [kind, value] of [["pmid", src.pmid], ["doi", src.doi?.toLowerCase()], ["title", src.title && titleFingerprint(src.title)]]) {
+      database.run(
+        "INSERT OR IGNORE INTO publication_ledger (day_key, topic_id, article_id, at) VALUES (?, ?, ?, ?)",
+        day,
+        a.topic?.id ?? "inconnu",
+        a.id,
+        a.createdAt ?? at,
+      );
+      for (const [kind, value] of [
+        ["pmid", src.pmid],
+        ["doi", src.doi?.toLowerCase()],
+        ["title", src.title && titleFingerprint(src.title)],
+      ]) {
         if (value) database.run("INSERT OR IGNORE INTO seen (kind, value, first_seen_at) VALUES (?, ?, ?)", kind, String(value), a.createdAt ?? at);
       }
       const file = a.image?.file;
@@ -77,7 +101,10 @@ export function importLegacy(database, legacy, { imagesDir, timeZone, now = () =
     }
     let rejected = 0;
     for (const [topic, ids] of Object.entries(legacy.seen.rejected ?? {})) {
-      for (const id of ids) { database.run("INSERT OR IGNORE INTO rejections (topic_id, pmid, at) VALUES (?, ?, ?)", topic, String(id), at); rejected += 1; }
+      for (const id of ids) {
+        database.run("INSERT OR IGNORE INTO rejections (topic_id, pmid, at) VALUES (?, ?, ?)", topic, String(id), at);
+        rejected += 1;
+      }
     }
     if (Number.isInteger(legacy.state.topicCursor)) {
       database.run("INSERT OR IGNORE INTO kv (key, value) VALUES ('topicCursor', ?)", json.text(legacy.state.topicCursor));
@@ -86,12 +113,19 @@ export function importLegacy(database, legacy, { imagesDir, timeZone, now = () =
     // Contrôle des totaux : chaque élément de la source doit se retrouver dans la base.
     const after = count("SELECT count(*) n FROM articles");
     const missing = [...unique.keys()].filter((id) => !database.get("SELECT 1 ok FROM articles WHERE id = ?", id));
-    const missingSeen = Object.entries(wanted).flatMap(([kind, values]) => values.filter((v) => !database.get("SELECT 1 ok FROM seen WHERE kind = ? AND value = ?", kind, String(v))));
+    const missingSeen = Object.entries(wanted).flatMap(([kind, values]) =>
+      values.filter((v) => !database.get("SELECT 1 ok FROM seen WHERE kind = ? AND value = ?", kind, String(v))),
+    );
     if (after !== before + inserted || missing.length || missingSeen.length) {
       throw new Error(`contrôle des totaux en échec : ${missing.length} article(s) et ${missingSeen.length} identifiant(s) absents`);
     }
     const t = {
-      source: { articles: unique.size, duplicates: legacy.articles.length - unique.size, seen: Object.values(wanted).reduce((n, v) => n + new Set(v).size, 0), rejected },
+      source: {
+        articles: unique.size,
+        duplicates: legacy.articles.length - unique.size,
+        seen: Object.values(wanted).reduce((n, v) => n + new Set(v).size, 0),
+        rejected,
+      },
       imported: { articles: inserted, already, images },
       problems: legacy.problems,
     };
@@ -107,5 +141,9 @@ export function searchTitle(a) {
 
 export function searchBody(a) {
   const versions = Object.keys(a.content ?? {}).length ? Object.values(a.content) : [a];
-  return versions.flatMap((c) => [c.dek, c.summary, ...(c.sections ?? []).map((s) => s.content), ...(c.keyPoints ?? []), ...(c.tags ?? [])]).concat(a.source?.meshTerms ?? [], a.source?.keywords ?? []).filter(Boolean).join("\n");
+  return versions
+    .flatMap((c) => [c.dek, c.summary, ...(c.sections ?? []).map((s) => s.content), ...(c.keyPoints ?? []), ...(c.tags ?? [])])
+    .concat(a.source?.meshTerms ?? [], a.source?.keywords ?? [])
+    .filter(Boolean)
+    .join("\n");
 }

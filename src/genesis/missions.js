@@ -22,7 +22,10 @@ export const TRANSITIONS = {
   VALIDATING: ["COMPLETED", "REJECTED", "RETRYING", "FAILED", "CANCELLED"],
   RETRYING: ["QUEUED", "PAUSED", "CANCELLED"],
   PAUSED: ["QUEUED", "CANCELLED"],
-  COMPLETED: [], REJECTED: [], FAILED: [], CANCELLED: [],
+  COMPLETED: [],
+  REJECTED: [],
+  FAILED: [],
+  CANCELLED: [],
 };
 export const TERMINAL = ["COMPLETED", "REJECTED", "FAILED", "CANCELLED"];
 export const ACTIVE = ["QUEUED", "RUNNING", "VALIDATING", "RETRYING", "PAUSED"];
@@ -30,11 +33,18 @@ const BACKOFF_S = [15, 60, 300, 900];
 
 /** Échec qu'une nouvelle tentative ne corrigera pas. */
 export class PermanentError extends Error {
-  constructor(message) { super(message); this.name = "PermanentError"; }
+  constructor(message) {
+    super(message);
+    this.name = "PermanentError";
+  }
 }
 /** La mission attend une condition extérieure (clé, plafond) sans consommer de tentative. */
 export class PauseSignal extends Error {
-  constructor(reason, message = reason) { super(message); this.name = "PauseSignal"; this.reason = reason; }
+  constructor(reason, message = reason) {
+    super(message);
+    this.name = "PauseSignal";
+    this.reason = reason;
+  }
 }
 
 export class MissionEngine {
@@ -66,12 +76,32 @@ export class MissionEngine {
       this.db.run(
         `INSERT INTO missions (id, cycle_id, parent_id, type, civilization_id, agent_id, objective, inputs, sources, validation, budget_usd, deadline_ms,
          priority, state, max_attempts, dedupe_key, not_before, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'QUEUED', ?, ?, ?, ?, ?)`,
-        id, cycleId, parent?.id ?? null, type, civilization, agentId ?? def.agent, objective ?? def.objective?.(inputs) ?? type, json.text(inputs), json.text(def.sources ?? []),
-        json.text((def.validate ?? []).map((v) => v.name)), budgetUsd ?? def.budgetUsd ?? 0, def.deadlineMs ?? 60_000, priority ?? def.priority ?? 5, def.maxAttempts ?? 3,
-        dedupeKey, notBefore, at, at,
+        id,
+        cycleId,
+        parent?.id ?? null,
+        type,
+        civilization,
+        agentId ?? def.agent,
+        objective ?? def.objective?.(inputs) ?? type,
+        json.text(inputs),
+        json.text(def.sources ?? []),
+        json.text((def.validate ?? []).map((v) => v.name)),
+        budgetUsd ?? def.budgetUsd ?? 0,
+        def.deadlineMs ?? 60_000,
+        priority ?? def.priority ?? 5,
+        def.maxAttempts ?? 3,
+        dedupeKey,
+        notBefore,
+        at,
+        at,
       );
       this.log(id, "created", parent ? { parent: parent.id } : {});
-      this.bus.emit("mission.created", { civilizationId: parent?.civilizationId ?? civilization, targetId: civilization, missionId: id, payload: { type, topicId: inputs.topicId ?? null } });
+      this.bus.emit("mission.created", {
+        civilizationId: parent?.civilizationId ?? civilization,
+        targetId: civilization,
+        missionId: id,
+        payload: { type, topicId: inputs.topicId ?? null },
+      });
       this.wake();
       return { id, created: true };
     });
@@ -102,7 +132,11 @@ export class MissionEngine {
     return this.db.tx(() => {
       const orphans = this.db.all("SELECT id, state, attempts, max_attempts FROM missions WHERE state IN ('RUNNING','VALIDATING')");
       for (const m of orphans) {
-        this.db.run("UPDATE mission_attempts SET finished_at = ?, outcome = 'interrupted' WHERE mission_id = ? AND finished_at IS NULL", this.now().toISOString(), m.id);
+        this.db.run(
+          "UPDATE mission_attempts SET finished_at = ?, outcome = 'interrupted' WHERE mission_id = ? AND finished_at IS NULL",
+          this.now().toISOString(),
+          m.id,
+        );
         if (m.attempts >= m.max_attempts) this.transition(m.id, "FAILED", { reason: "interrupted" });
         else this.transition(m.id, "RETRYING", { reason: "interrupted", fields: { not_before: null } });
       }
@@ -119,19 +153,29 @@ export class MissionEngine {
   wake() {
     if (this.stopped || this.pumping) return;
     this.pumping = true;
-    setImmediate(() => { this.pumping = false; this.pump(); });
+    setImmediate(() => {
+      this.pumping = false;
+      this.pump();
+    });
   }
 
   pump() {
     if (this.stopped) return;
     clearTimeout(this.timer);
     const at = this.now().toISOString();
-    for (const m of this.db.all("SELECT id FROM missions WHERE state = 'RETRYING' AND (not_before IS NULL OR not_before <= ?)", at)) this.transition(m.id, "QUEUED", { reason: "retry" });
-    for (const m of this.db.all("SELECT id FROM missions WHERE state = 'PAUSED' AND reason = 'budget' AND not_before <= ?", at)) this.transition(m.id, "QUEUED", { reason: "budget-renewed" });
+    for (const m of this.db.all("SELECT id FROM missions WHERE state = 'RETRYING' AND (not_before IS NULL OR not_before <= ?)", at))
+      this.transition(m.id, "QUEUED", { reason: "retry" });
+    for (const m of this.db.all("SELECT id FROM missions WHERE state = 'PAUSED' AND reason = 'budget' AND not_before <= ?", at))
+      this.transition(m.id, "QUEUED", { reason: "budget-renewed" });
     while (this.running.size < this.settings.get("concurrency")) {
       const next = this.claim(at);
       if (!next) break;
-      const done = this.execute(next).catch((err) => console.error(`mission ${next.id} : ${err.stack}`)).finally(() => { this.running.delete(next.id); this.wake(); });
+      const done = this.execute(next)
+        .catch((err) => console.error(`mission ${next.id} : ${err.stack}`))
+        .finally(() => {
+          this.running.delete(next.id);
+          this.wake();
+        });
       this.running.get(next.id).done = done;
     }
     const soonest = this.db.get("SELECT min(not_before) t FROM missions WHERE state IN ('RETRYING','QUEUED') AND not_before > ?", at)?.t;
@@ -143,10 +187,19 @@ export class MissionEngine {
     return this.db.tx(() => {
       const row = this.db.get(
         `SELECT m.* FROM missions m JOIN civilizations c ON c.id = m.civilization_id WHERE m.state = 'QUEUED' AND c.status = 'active'
-         AND (m.not_before IS NULL OR m.not_before <= ?) ORDER BY m.priority DESC, m.created_at, m.rowid LIMIT 1`, at);
+         AND (m.not_before IS NULL OR m.not_before <= ?) ORDER BY m.priority DESC, m.created_at, m.rowid LIMIT 1`,
+        at,
+      );
       if (!row) return null;
       const attempt = row.attempts + 1;
-      this.transition(row.id, "RUNNING", { fields: { attempts: attempt, started_at: row.started_at ?? at, lease_until: new Date(Date.parse(at) + row.deadline_ms).toISOString(), not_before: null } });
+      this.transition(row.id, "RUNNING", {
+        fields: {
+          attempts: attempt,
+          started_at: row.started_at ?? at,
+          lease_until: new Date(Date.parse(at) + row.deadline_ms).toISOString(),
+          not_before: null,
+        },
+      });
       this.db.run("INSERT INTO mission_attempts (mission_id, attempt, started_at) VALUES (?, ?, ?)", row.id, attempt, at);
       const mission = this.hydrate({ ...row, attempts: attempt, state: "RUNNING" });
       this.running.set(mission.id, { controller: new AbortController() });
@@ -159,9 +212,16 @@ export class MissionEngine {
     const slot = this.running.get(mission.id);
     const deadline = AbortSignal.timeout(mission.deadlineMs);
     const signal = AbortSignal.any([slot.controller.signal, deadline]);
-    const finish = (outcome, error = null) => this.db.run(
-      "UPDATE mission_attempts SET finished_at = ?, outcome = ?, error = ?, cost_usd = (SELECT coalesce(sum(cost_usd), 0) FROM ai_calls WHERE mission_id = ? AND at >= started_at) WHERE mission_id = ? AND attempt = ?",
-      this.now().toISOString(), outcome, error, mission.id, mission.id, mission.attempts);
+    const finish = (outcome, error = null) =>
+      this.db.run(
+        "UPDATE mission_attempts SET finished_at = ?, outcome = ?, error = ?, cost_usd = (SELECT coalesce(sum(cost_usd), 0) FROM ai_calls WHERE mission_id = ? AND at >= started_at) WHERE mission_id = ? AND attempt = ?",
+        this.now().toISOString(),
+        outcome,
+        error,
+        mission.id,
+        mission.id,
+        mission.attempts,
+      );
     try {
       if (!type) throw new PermanentError(`type de mission inconnu : ${mission.type}`);
       const ctx = this.contextFor(mission, type, signal);
@@ -192,16 +252,32 @@ export class MissionEngine {
     const current = this.db.get("SELECT state FROM missions WHERE id = ?", mission.id)?.state;
     if (!current || TERMINAL.includes(current)) return;
     const intent = slot.controller.signal.aborted ? slot.controller.signal.reason : null;
-    const message = publicErrorMessage(deadline.aborted && !intent ? `délai dépassé (${Math.round(mission.deadlineMs / 1000)} s)` : err?.message ?? String(err), 400);
+    const message = publicErrorMessage(
+      deadline.aborted && !intent ? `délai dépassé (${Math.round(mission.deadlineMs / 1000)} s)` : (err?.message ?? String(err)),
+      400,
+    );
     this.db.tx(() => {
-      if (intent === "cancelled") { finish("cancelled"); return this.transition(mission.id, "CANCELLED", { reason: "user" }); }
-      if (intent === "paused") { finish("paused"); return this.transition(mission.id, "PAUSED", { reason: "user", fields: { attempts: mission.attempts - 1 } }) && this.dropAttempt(mission); }
-      if (intent === "shutdown") { finish("postponed"); this.transition(mission.id, "QUEUED", { reason: "shutdown", fields: { attempts: mission.attempts - 1, lease_until: null } }); return this.dropAttempt(mission); }
+      if (intent === "cancelled") {
+        finish("cancelled");
+        return this.transition(mission.id, "CANCELLED", { reason: "user" });
+      }
+      if (intent === "paused") {
+        finish("paused");
+        return this.transition(mission.id, "PAUSED", { reason: "user", fields: { attempts: mission.attempts - 1 } }) && this.dropAttempt(mission);
+      }
+      if (intent === "shutdown") {
+        finish("postponed");
+        this.transition(mission.id, "QUEUED", { reason: "shutdown", fields: { attempts: mission.attempts - 1, lease_until: null } });
+        return this.dropAttempt(mission);
+      }
       if (err instanceof BudgetError) {
         finish("paused", message);
         // Plafond de la mission elle-même : attendre ne changera rien.
         if (err.scope === "mission") return this.end(mission, type, message);
-        this.transition(mission.id, "PAUSED", { reason: "budget", fields: { attempts: mission.attempts - 1, error: message, not_before: this.nextBudgetWindow(err.scope) } });
+        this.transition(mission.id, "PAUSED", {
+          reason: "budget",
+          fields: { attempts: mission.attempts - 1, error: message, not_before: this.nextBudgetWindow(err.scope) },
+        });
         this.bus.emit("treasury.blocked", { civilizationId: mission.civilizationId, missionId: mission.id, payload: { scope: err.scope } });
         return this.dropAttempt(mission);
       }
@@ -213,14 +289,18 @@ export class MissionEngine {
       finish("failed", message);
       if (err instanceof PermanentError || mission.attempts >= mission.maxAttempts) return this.end(mission, type, message);
       const delay = err?.retryAfterMs ?? BACKOFF_S[Math.min(mission.attempts - 1, BACKOFF_S.length - 1)] * 1000 * (type?.backoff ?? 1);
-      this.transition(mission.id, "RETRYING", { reason: "error", fields: { error: message, lease_until: null, not_before: new Date(this.now().getTime() + delay).toISOString() } });
+      this.transition(mission.id, "RETRYING", {
+        reason: "error",
+        fields: { error: message, lease_until: null, not_before: new Date(this.now().getTime() + delay).toISOString() },
+      });
     });
   }
 
   end(mission, type, message) {
     this.transition(mission.id, "FAILED", { reason: "error", fields: { error: message } });
     // Une étape facultative en échec ne bloque pas la suite ; une étape essentielle peut prévoir un repli.
-    for (const next of type?.onFailed?.(this.contextFor(mission, type, new AbortController().signal), message) ?? []) if (next) this.create({ cycleId: mission.cycleId, parent: mission, ...next });
+    for (const next of type?.onFailed?.(this.contextFor(mission, type, new AbortController().signal), message) ?? [])
+      if (next) this.create({ cycleId: mission.cycleId, parent: mission, ...next });
   }
 
   dropAttempt(mission) {
@@ -282,7 +362,10 @@ export class MissionEngine {
   async stop() {
     this.stopped = true;
     clearTimeout(this.timer);
-    const pending = [...this.running.values()].map((s) => { s.controller.abort("shutdown"); return s.done; });
+    const pending = [...this.running.values()].map((s) => {
+      s.controller.abort("shutdown");
+      return s.done;
+    });
     await Promise.allSettled(pending);
   }
 
@@ -291,7 +374,11 @@ export class MissionEngine {
     const end = Date.now() + timeoutMs;
     while (Date.now() < end) {
       const at = this.now().toISOString();
-      const ready = this.db.get("SELECT count(*) n FROM missions m JOIN civilizations c ON c.id = m.civilization_id WHERE c.status = 'active' AND ((m.state = 'QUEUED' AND (m.not_before IS NULL OR m.not_before <= ?)) OR m.state IN ('RUNNING','VALIDATING') OR (m.state = 'RETRYING' AND (m.not_before IS NULL OR m.not_before <= ?)))", at, at).n;
+      const ready = this.db.get(
+        "SELECT count(*) n FROM missions m JOIN civilizations c ON c.id = m.civilization_id WHERE c.status = 'active' AND ((m.state = 'QUEUED' AND (m.not_before IS NULL OR m.not_before <= ?)) OR m.state IN ('RUNNING','VALIDATING') OR (m.state = 'RETRYING' AND (m.not_before IS NULL OR m.not_before <= ?)))",
+        at,
+        at,
+      ).n;
       if (!ready && !this.running.size) return true;
       this.wake();
       await new Promise((r) => setTimeout(r, 5));
@@ -303,10 +390,31 @@ export class MissionEngine {
 
   hydrate(r) {
     return {
-      id: r.id, cycleId: r.cycle_id, parentId: r.parent_id, type: r.type, civilizationId: r.civilization_id, agentId: r.agent_id, objective: r.objective,
-      inputs: json.parse(r.inputs, {}), sources: json.parse(r.sources, []), validation: json.parse(r.validation, []), budgetUsd: r.budget_usd, deadlineMs: r.deadline_ms, priority: r.priority,
-      state: r.state, reason: r.reason, result: json.parse(r.result), error: r.error, attempts: r.attempts, maxAttempts: r.max_attempts, notBefore: r.not_before,
-      costUsd: r.cost_usd, createdAt: r.created_at, updatedAt: r.updated_at, startedAt: r.started_at, finishedAt: r.finished_at,
+      id: r.id,
+      cycleId: r.cycle_id,
+      parentId: r.parent_id,
+      type: r.type,
+      civilizationId: r.civilization_id,
+      agentId: r.agent_id,
+      objective: r.objective,
+      inputs: json.parse(r.inputs, {}),
+      sources: json.parse(r.sources, []),
+      validation: json.parse(r.validation, []),
+      budgetUsd: r.budget_usd,
+      deadlineMs: r.deadline_ms,
+      priority: r.priority,
+      state: r.state,
+      reason: r.reason,
+      result: json.parse(r.result),
+      error: r.error,
+      attempts: r.attempts,
+      maxAttempts: r.max_attempts,
+      notBefore: r.not_before,
+      costUsd: r.cost_usd,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+      startedAt: r.started_at,
+      finishedAt: r.finished_at,
     };
   }
 
@@ -315,23 +423,47 @@ export class MissionEngine {
     if (!r) return null;
     return {
       ...this.hydrate(r),
-      attemptsLog: this.db.all("SELECT attempt, started_at startedAt, finished_at finishedAt, outcome, error, cost_usd costUsd FROM mission_attempts WHERE mission_id = ? ORDER BY attempt", id),
-      log: this.db.all("SELECT at, action, detail FROM mission_log WHERE mission_id = ? ORDER BY id LIMIT 200", id).map((l) => ({ ...l, detail: json.parse(l.detail, {}) })),
-      cycle: r.cycle_id ? this.db.all("SELECT id, type, civilization_id civilizationId, state, parent_id parentId FROM missions WHERE cycle_id = ? ORDER BY created_at, rowid", r.cycle_id) : [],
+      attemptsLog: this.db.all(
+        "SELECT attempt, started_at startedAt, finished_at finishedAt, outcome, error, cost_usd costUsd FROM mission_attempts WHERE mission_id = ? ORDER BY attempt",
+        id,
+      ),
+      log: this.db
+        .all("SELECT at, action, detail FROM mission_log WHERE mission_id = ? ORDER BY id LIMIT 200", id)
+        .map((l) => ({ ...l, detail: json.parse(l.detail, {}) })),
+      cycle: r.cycle_id
+        ? this.db.all(
+            "SELECT id, type, civilization_id civilizationId, state, parent_id parentId FROM missions WHERE cycle_id = ? ORDER BY created_at, rowid",
+            r.cycle_id,
+          )
+        : [],
     };
   }
 
   list({ state, civilizationId, cycleId, limit = 100, offset = 0 } = {}) {
     const where = [];
     const params = [];
-    if (state === "active") { where.push(`state IN (${ACTIVE.map(() => "?").join()})`); params.push(...ACTIVE); }
-    else if (state) { where.push("state = ?"); params.push(state); }
-    if (civilizationId) { where.push("civilization_id = ?"); params.push(civilizationId); }
-    if (cycleId) { where.push("cycle_id = ?"); params.push(cycleId); }
+    if (state === "active") {
+      where.push(`state IN (${ACTIVE.map(() => "?").join()})`);
+      params.push(...ACTIVE);
+    } else if (state) {
+      where.push("state = ?");
+      params.push(state);
+    }
+    if (civilizationId) {
+      where.push("civilization_id = ?");
+      params.push(civilizationId);
+    }
+    if (cycleId) {
+      where.push("cycle_id = ?");
+      params.push(cycleId);
+    }
     const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
     return {
       total: this.db.get(`SELECT count(*) n FROM missions ${clause}`, ...params).n,
-      missions: this.db.all(`SELECT * FROM missions ${clause} ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?`, ...params, limit, offset).map((r) => { const { result, ...m } = this.hydrate(r); return m; }),
+      missions: this.db.all(`SELECT * FROM missions ${clause} ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?`, ...params, limit, offset).map((r) => {
+        const { result, ...m } = this.hydrate(r);
+        return m;
+      }),
     };
   }
 

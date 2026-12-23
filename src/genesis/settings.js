@@ -5,11 +5,24 @@ import { MODELS } from "./ai/pricing.js";
 
 const int = (min, max) => (v) => Number.isInteger(v) && v >= min && v <= max;
 const num = (min, max) => (v) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
-const oneOf = (...list) => (v) => list.includes(v);
+const oneOf =
+  (...list) =>
+  (v) =>
+    list.includes(v);
 const bool = (v) => typeof v === "boolean";
 
 const SCHEMA = {
-  timeZone: ["Africa/Tunis", (v) => { try { new Intl.DateTimeFormat("en", { timeZone: v }); return typeof v === "string" && v.length > 0; } catch { return false; } }],
+  timeZone: [
+    "Africa/Tunis",
+    (v) => {
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: v });
+        return typeof v === "string" && v.length > 0;
+      } catch {
+        return false;
+      }
+    },
+  ],
   intervalMinutes: [6, num(0.05, 1440)],
   autoRun: [true, bool],
   maxPerTopicPerDay: [5, int(0, 50)],
@@ -44,8 +57,12 @@ export class Settings {
     for (const [k, v] of Object.entries({ ...stored, ...overrides })) if (SCHEMA[k]?.[1](v)) this.values[k] = v;
   }
 
-  get(key) { return this.values[key]; }
-  all() { return structuredClone(this.values); }
+  get(key) {
+    return this.values[key];
+  }
+  all() {
+    return structuredClone(this.values);
+  }
 
   /** Modifie un ensemble de réglages, tout ou rien. @returns {{ok: boolean, invalid: string[], changed: string[]}} */
   update(patch, now = new Date()) {
@@ -54,12 +71,21 @@ export class Settings {
     if (invalid.length || !entries.length) return { ok: false, invalid, changed: [] };
     const changed = entries.filter(([k, v]) => JSON.stringify(this.values[k]) !== JSON.stringify(v)).map(([k]) => k);
     this.db.tx(() => {
-      for (const k of changed) this.db.run("INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at", k, json.text(patch[k]), now.toISOString());
+      for (const k of changed)
+        this.db.run(
+          "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+          k,
+          json.text(patch[k]),
+          now.toISOString(),
+        );
     });
     for (const k of changed) this.values[k] = structuredClone(patch[k]);
     if (changed.length) for (const fn of this.listeners) fn(changed);
     return { ok: true, invalid: [], changed };
   }
 
-  onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  onChange(fn) {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
 }

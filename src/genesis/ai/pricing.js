@@ -16,7 +16,13 @@ export const priceOf = (model) => MODELS[model] ?? UNKNOWN;
 
 function costOne(model, u) {
   const p = priceOf(model);
-  return ((u.input_tokens ?? 0) * p.input + (u.output_tokens ?? 0) * p.output + (u.cache_read_input_tokens ?? 0) * p.cacheRead + (u.cache_creation_input_tokens ?? 0) * p.input * 1.25) / 1e6;
+  return (
+    ((u.input_tokens ?? 0) * p.input +
+      (u.output_tokens ?? 0) * p.output +
+      (u.cache_read_input_tokens ?? 0) * p.cacheRead +
+      (u.cache_creation_input_tokens ?? 0) * p.input * 1.25) /
+    1e6
+  );
 }
 
 /** Coût d'une réponse. Quand le serveur a rejoué la requête sur un autre modèle, chaque passage est compté. */

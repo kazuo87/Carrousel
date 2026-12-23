@@ -41,7 +41,11 @@ export class SourceHttp {
     const started = Date.now();
     try {
       const signals = [AbortSignal.timeout(this.timeoutMs), ...(signal ? [signal] : [])];
-      const res = await this.fetchImpl(`${this.bases[source] ?? def.base}${path}`, { headers: { Accept: "application/json", "User-Agent": AGENT }, redirect: "error", signal: AbortSignal.any(signals) });
+      const res = await this.fetchImpl(`${this.bases[source] ?? def.base}${path}`, {
+        headers: { Accept: "application/json", "User-Agent": AGENT },
+        redirect: "error",
+        signal: AbortSignal.any(signals),
+      });
       if (res.status === 404 || (source === "pubchem" && res.status === 400)) {
         this.record(source, true, Date.now() - started);
         this.store(key, source, null, Math.min(ttlDays, 2));
@@ -58,7 +62,10 @@ export class SourceHttp {
     } catch (err) {
       if (signal?.aborted) throw err;
       state.failures += 1;
-      if (state.failures >= 4) { state.until = this.now().getTime() + 15 * 60_000; state.failures = 0; }
+      if (state.failures >= 4) {
+        state.until = this.now().getTime() + 15 * 60_000;
+        state.failures = 0;
+      }
       this.breaker.set(source, state);
       this.record(source, false, Date.now() - started, err.message);
       throw err;
@@ -67,7 +74,14 @@ export class SourceHttp {
 
   store(key, source, data, ttlDays) {
     const at = this.now();
-    this.db.run("INSERT OR REPLACE INTO cache (key, namespace, value, created_at, expires_at) VALUES (?, ?, ?, ?, ?)", key, source, json.text(data), at.toISOString(), new Date(at.getTime() + ttlDays * 86_400_000).toISOString());
+    this.db.run(
+      "INSERT OR REPLACE INTO cache (key, namespace, value, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
+      key,
+      source,
+      json.text(data),
+      at.toISOString(),
+      new Date(at.getTime() + ttlDays * 86_400_000).toISOString(),
+    );
   }
 
   record(source, ok, ms, error = null) {
@@ -76,7 +90,14 @@ export class SourceHttp {
       `INSERT INTO source_health (source, ok, failed, last_ok_at, last_error_at, last_error, avg_ms) VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(source) DO UPDATE SET ok = ok + excluded.ok, failed = failed + excluded.failed, last_ok_at = coalesce(excluded.last_ok_at, last_ok_at),
        last_error_at = coalesce(excluded.last_error_at, last_error_at), last_error = coalesce(excluded.last_error, last_error), avg_ms = coalesce(avg_ms * 0.8 + excluded.avg_ms * 0.2, excluded.avg_ms)`,
-      source, ok ? 1 : 0, ok ? 0 : 1, ok ? at : null, ok ? null : at, error, ms);
+      source,
+      ok ? 1 : 0,
+      ok ? 0 : 1,
+      ok ? at : null,
+      ok ? null : at,
+      error,
+      ms,
+    );
     if (!ok) this.bus?.emit("source.failed", { civilizationId: "discovery", payload: { source } });
   }
 }

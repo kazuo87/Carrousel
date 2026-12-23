@@ -27,6 +27,7 @@ CREATE TABLE articles (
   score REAL, verdict TEXT, image_file TEXT, body TEXT NOT NULL
 );
 CREATE INDEX articles_created ON articles(created_at DESC);
+CREATE INDEX articles_pmid ON articles(pmid);
 CREATE INDEX articles_topic ON articles(topic_id, created_at DESC);
 CREATE INDEX articles_status ON articles(status, created_at DESC);
 CREATE VIRTUAL TABLE articles_fts USING fts5(id UNINDEXED, title, body, tokenize = "unicode61 remove_diacritics 2");
@@ -100,6 +101,7 @@ CREATE TABLE decisions (
   subject TEXT NOT NULL, topic_id TEXT, outcome TEXT NOT NULL, score REAL, reasons TEXT NOT NULL
 );
 CREATE INDEX decisions_civ ON decisions(civilization_id, id DESC);
+CREATE INDEX decisions_sujet ON decisions(kind, subject, id);
 CREATE INDEX decisions_subject ON decisions(subject);
 
 -- Dépenses ---------------------------------------------------------------------------------------------------

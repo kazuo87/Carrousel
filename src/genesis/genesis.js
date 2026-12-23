@@ -21,7 +21,15 @@ import { Strategies } from "./strategies.js";
 import { Treasury } from "./treasury.js";
 
 const OPENAI_IMAGE_MODEL = "gpt-image-2.6-sunburst";
-const NETWORK_TOOLS = { "clinicaltrials.read": "clinicaltrials", "europepmc.read": "europepmc", "crossref.read": "crossref", "pubchem.read": "pubchem", "uniprot.read": "uniprot", "pdb.read": "pdb", "openfda.read": "openfda" };
+const NETWORK_TOOLS = {
+  "clinicaltrials.read": "clinicaltrials",
+  "europepmc.read": "europepmc",
+  "crossref.read": "crossref",
+  "pubchem.read": "pubchem",
+  "uniprot.read": "uniprot",
+  "pdb.read": "pdb",
+  "openfda.read": "openfda",
+};
 
 export class Genesis {
   /**
@@ -31,7 +39,18 @@ export class Genesis {
    * @param {object} [options.settings]  Réglages imposés (essais)
    * @param {object} [options.bases]     Adresses de remplacement des sources (essais)
    */
-  static async open({ dataDir, secrets = {}, settings = {}, bases = {}, provider = new AnthropicProvider(), fetchImpl = globalThis.fetch, now = () => new Date(), gapScale = 1, file, importFrom = dataDir }) {
+  static async open({
+    dataDir,
+    secrets = {},
+    settings = {},
+    bases = {},
+    provider = new AnthropicProvider(),
+    fetchImpl = globalThis.fetch,
+    now = () => new Date(),
+    gapScale = 1,
+    file,
+    importFrom = dataDir,
+  }) {
     const g = new Genesis();
     g.now = now;
     g.dataDir = dataDir;
@@ -75,7 +94,10 @@ export class Genesis {
   buildClients() {
     this.pubmed = new PubMedClient({ ...this.pubmedOptions, apiKey: this.secrets.ncbi || "", email: this.settings.get("ncbiEmail") });
     this.pubmed.minGapMs *= this.gapScale;
-    this.images = { svg: new SvgImageProvider({ imagesDir: this.imagesDir }), external: this.secrets.openai ? new OpenAiImageProvider({ imagesDir: this.imagesDir, apiKey: this.secrets.openai, model: OPENAI_IMAGE_MODEL }) : null };
+    this.images = {
+      svg: new SvgImageProvider({ imagesDir: this.imagesDir }),
+      external: this.secrets.openai ? new OpenAiImageProvider({ imagesDir: this.imagesDir, apiKey: this.secrets.openai, model: OPENAI_IMAGE_MODEL }) : null,
+    };
   }
 
   onSettings(changed) {
@@ -109,11 +131,27 @@ export class Genesis {
     const { archive, atlas, settings, strategies, engine, registry } = this;
     const civilizationId = mission.civilizationId;
     const ctx = {
-      mission, inputs: mission.inputs, signal, db: this.db, settings, archive, atlas, strategies, images: { external: Boolean(this.images.external) }, ai: { usable: this.ai.usable }, now: this.now, stash: {},
+      mission,
+      inputs: mission.inputs,
+      signal,
+      db: this.db,
+      settings,
+      archive,
+      atlas,
+      strategies,
+      images: { external: Boolean(this.images.external) },
+      ai: { usable: this.ai.usable },
+      now: this.now,
+      stash: {},
       kv: (k, v) => this.kv(k, v),
-      get agentId() { return acting; },
+      get agentId() {
+        return acting;
+      },
       /** Un bot remplace un agent IA : ses propres droits s'appliquent, et c'est lui qui est inscrit au résultat. */
-      actAs: (agentId) => { acting = agentId; engine.log(mission.id, "agent", { agentId }); },
+      actAs: (agentId) => {
+        acting = agentId;
+        engine.log(mission.id, "agent", { agentId });
+      },
       use: async (tool, ...args) => {
         if (!registry.allows(acting, tool)) throw new PermanentError(`outil refusé à ${acting} : ${tool}`);
         engine.log(mission.id, "tool", { tool });
@@ -134,7 +172,12 @@ export class Genesis {
         if (!r) throw new PermanentError(`résultat absent : ${id}`);
         return r;
       },
-      recentArticles: () => this.db.all("SELECT a.id, a.pmid, json_extract(a.body, '$.source.title') title, json_extract(p.record, '$.abstract') abstract FROM articles a LEFT JOIN publications p ON p.pmid = a.pmid ORDER BY a.created_at DESC LIMIT 400").filter((r) => r.title),
+      recentArticles: () =>
+        this.db
+          .all(
+            "SELECT a.id, a.pmid, json_extract(a.body, '$.source.title') title, json_extract(p.record, '$.abstract') abstract FROM articles a LEFT JOIN publications p ON p.pmid = a.pmid ORDER BY a.created_at DESC LIMIT 400",
+          )
+          .filter((r) => r.title),
       decide: (d) => archive.decision({ civilizationId, agentId: acting, missionId: mission.id, ...d }),
       emit: (name, payload) => this.bus.emit(name, { civilizationId, missionId: mission.id, payload }),
       create: (m) => engine.create({ cycleId: mission.cycleId, parent: mission, ...m }),
@@ -163,7 +206,14 @@ export class Genesis {
     if (name === "image.engrave") return this.images.svg.generate(args[0]);
     if (name === "image.generate") {
       const usd = this.settings.get("imageCostUsd");
-      const id = this.treasury.reserve({ provider: "openai", model: OPENAI_IMAGE_MODEL, purpose: "image", civilizationId: mission.civilizationId, missionId: mission.id, usd });
+      const id = this.treasury.reserve({
+        provider: "openai",
+        model: OPENAI_IMAGE_MODEL,
+        purpose: "image",
+        civilizationId: mission.civilizationId,
+        missionId: mission.id,
+        usd,
+      });
       const started = Date.now();
       const image = await this.images.external.generate(args[0]);
       const ok = image.provider.startsWith("openai");
@@ -189,7 +239,9 @@ export class Genesis {
     this.scheduler.start();
   }
 
-  newCycle() { return `c-${this.now().toISOString().replace(/\D/g, "").slice(2, 14)}-${Math.random().toString(36).slice(2, 6)}`; }
+  newCycle() {
+    return `c-${this.now().toISOString().replace(/\D/g, "").slice(2, 14)}-${Math.random().toString(36).slice(2, 6)}`;
+  }
 
   /** Battement régulier : un cycle éditorial, puis l'entretien périodique. */
   tick() {
@@ -201,7 +253,11 @@ export class Genesis {
     }
     const plan = this.engine.create({ type: "council.plan", cycleId: this.newCycle(), dedupeKey: "plan" });
     const at = this.now().getTime();
-    const due = (key, hours) => { if (at - (this.kv(key) ?? 0) < hours * 3_600_000) return false; this.kv(key, at); return true; };
+    const due = (key, hours) => {
+      if (at - (this.kv(key) ?? 0) < hours * 3_600_000) return false;
+      this.kv(key, at);
+      return true;
+    };
     if (this.archive.counts().articles && due("last:watch", 24)) this.engine.create({ type: "veritas.watch", dedupeKey: "watch" });
     if (due("last:evaluate", 24 * 7)) this.engine.create({ type: "mnemosyne.evaluate", dedupeKey: "evaluate" });
     for (const c of this.db.all("SELECT id, name, config FROM civilizations WHERE founding = 0 AND status = 'active'")) {
@@ -214,7 +270,10 @@ export class Genesis {
   scan(id) {
     const c = this.db.get("SELECT name FROM civilizations WHERE id = ? AND founding = 0", id);
     if (!c) return { ok: false, error: "introuvable" };
-    return { ok: true, ...this.engine.create({ type: "watch.scan", civilizationId: id, agentId: `${id}.scout`, inputs: { topicId: id, name: c.name }, dedupeKey: `scan:${id}` }) };
+    return {
+      ok: true,
+      ...this.engine.create({ type: "watch.scan", civilizationId: id, agentId: `${id}.scout`, inputs: { topicId: id, name: c.name }, dedupeKey: `scan:${id}` }),
+    };
   }
 
   /** Commande d'un article précis par l'utilisateur, à partir du radar. */
@@ -223,11 +282,22 @@ export class Genesis {
     if (!pub) return { ok: false, error: "introuvable" };
     if (this.db.get("SELECT 1 ok FROM articles WHERE pmid = ?", pmid)) return { ok: false, error: "déjà rédigé" };
     if (pub.retraction === "retracted") return { ok: false, error: "rétractée" };
-    const topic = this.archive.topic(topicId ?? this.db.get("SELECT topic_id t FROM decisions WHERE kind = 'ranking' AND subject = ? ORDER BY id DESC LIMIT 1", pmid)?.t);
+    const topic = this.archive.topic(
+      topicId ?? this.db.get("SELECT topic_id t FROM decisions WHERE kind = 'ranking' AND subject = ? ORDER BY id DESC LIMIT 1", pmid)?.t,
+    );
     if (!topic) return { ok: false, error: "sujet inconnu" };
     const cap = this.settings.get("maxPerTopicPerDay");
     if (cap > 0 && this.archive.publishedToday(topic.id) + this.archive.committedToday(topic.id) >= cap) return { ok: false, error: "quota" };
-    return { ok: true, ...this.engine.create({ type: "veritas.screen", cycleId: this.newCycle(), priority: 9, inputs: { topicId: topic.id, shortlist: [pmid], single: true, commissioned: true }, dedupeKey: `screen:${pmid}` }) };
+    return {
+      ok: true,
+      ...this.engine.create({
+        type: "veritas.screen",
+        cycleId: this.newCycle(),
+        priority: 9,
+        inputs: { topicId: topic.id, shortlist: [pmid], single: true, commissioned: true },
+        dedupeKey: `screen:${pmid}`,
+      }),
+    };
   }
 
   prune() {

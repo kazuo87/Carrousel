@@ -28,6 +28,11 @@ win:
   target:
     - target: nsis
       arch: x64
+    - target: portable
+      arch: x64
+portable:
+  artifactName: CARROUSEL_GENESIS.exe
+  requestExecutionLevel: user
 nsis:
   artifactName: CARROUSEL_GENESIS_Setup.exe
   oneClick: false

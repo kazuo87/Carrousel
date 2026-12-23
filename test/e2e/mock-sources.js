@@ -16,5 +16,14 @@ export async function startMockSources({ records = manyRecords(12, { today: new 
   });
   await new Promise((r) => server.listen(Number(process.env.MOCK_PORT) || 0, "127.0.0.1", r));
   const url = `http://127.0.0.1:${server.address().port}`;
-  return { url, network, env: { GENESIS_ENV_PUBMED_BASE_URL: `${url}/eutils`, GENESIS_ENV_SOURCES_BASE_URL: url }, close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }) };
+  return {
+    url,
+    network,
+    env: { GENESIS_ENV_PUBMED_BASE_URL: `${url}/eutils`, GENESIS_ENV_SOURCES_BASE_URL: url },
+    close: () =>
+      new Promise((r) => {
+        server.closeAllConnections();
+        server.close(r);
+      }),
+  };
 }

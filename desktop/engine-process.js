@@ -8,7 +8,10 @@ function fatal(err) {
   port.postMessage({ type: "fatal", message: err instanceof Error ? err.message : String(err) });
 }
 
-process.on("uncaughtException", (err) => { fatal(err); setTimeout(() => process.exit(1), 50); });
+process.on("uncaughtException", (err) => {
+  fatal(err);
+  setTimeout(() => process.exit(1), 50);
+});
 process.on("unhandledRejection", (reason) => console.error("promesse rejetée :", reason instanceof Error ? reason.message : reason));
 
 port.on("message", async ({ data: m }) => {
@@ -29,7 +32,11 @@ port.on("message", async ({ data: m }) => {
       port.postMessage({ type: "response", id: m.id, status: result?.status ?? 404, body: result?.body ?? { error: "introuvable" } });
     } else if (m.type === "command") {
       const run = engine?.commands?.[m.name];
-      const body = run ? await Promise.resolve().then(() => run(m.args)).catch((err) => ({ ok: false, error: err.message })) : { ok: false, error: "indisponible" };
+      const body = run
+        ? await Promise.resolve()
+            .then(() => run(m.args))
+            .catch((err) => ({ ok: false, error: err.message }))
+        : { ok: false, error: "indisponible" };
       port.postMessage({ type: "response", id: m.id, status: 200, body });
     } else if (m.type === "secrets") {
       await engine?.setSecrets?.(m.secrets);

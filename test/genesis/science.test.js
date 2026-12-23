@@ -12,12 +12,32 @@ const topic = (id) => TOPICS.find((t) => t.id === id);
 const nums = (t, l) => extractNumbers(t, l).map((n) => [n.value, n.unit]);
 
 test("nombres : français, anglais, arabe, exposants, intervalles", () => {
-  assert.deepEqual(nums("84,1 % et 83,6 % de 1 526 patients sur 52 semaines", "fr"), [[84.1, "%"], [83.6, "%"], [1526, null], [52, "week"]]);
-  assert.deepEqual(nums("84.1% and 83.6% of 1,526 patients over 52 weeks", "en"), [[84.1, "%"], [83.6, "%"], [1526, null], [52, "week"]]);
-  assert.deepEqual(nums("٨٤٫١٪ من 1,526 مريضًا خلال ٥٢ أسبوعًا", "ar"), [[84.1, "%"], [1526, null], [52, "week"]]);
-  assert.deepEqual(nums("10⁶ CFU/mL", "en").map((n) => n[0]), [1_000_000]);
+  assert.deepEqual(nums("84,1 % et 83,6 % de 1 526 patients sur 52 semaines", "fr"), [
+    [84.1, "%"],
+    [83.6, "%"],
+    [1526, null],
+    [52, "week"],
+  ]);
+  assert.deepEqual(nums("84.1% and 83.6% of 1,526 patients over 52 weeks", "en"), [
+    [84.1, "%"],
+    [83.6, "%"],
+    [1526, null],
+    [52, "week"],
+  ]);
+  assert.deepEqual(nums("٨٤٫١٪ من 1,526 مريضًا خلال ٥٢ أسبوعًا", "ar"), [
+    [84.1, "%"],
+    [1526, null],
+    [52, "week"],
+  ]);
+  assert.deepEqual(
+    nums("10⁶ CFU/mL", "en").map((n) => n[0]),
+    [1_000_000],
+  );
   assert.ok(Math.abs(nums("IC50 = 3 × 10⁻⁹ M", "en")[0][0] - 3e-9) < 1e-20);
-  assert.deepEqual(nums("5–10 mg", "en"), [[5, "mg"], [10, "mg"]]);
+  assert.deepEqual(nums("5–10 mg", "en"), [
+    [5, "mg"],
+    [10, "mg"],
+  ]);
   assert.equal(normalizeText("٣٫٥"), "3.5");
 });
 
@@ -48,7 +68,13 @@ test("type d'étude, rétractation, échantillon", () => {
 test("comparaisons : citées mot pour mot, jamais entre unités différentes", () => {
   const abstract = recordByPmid("40000004").abstract;
   const found = findComparisons(abstract);
-  assert.deepEqual(found.map((c) => c.values), [[11.8, 7.9], [32, 9]]);
+  assert.deepEqual(
+    found.map((c) => c.values),
+    [
+      [11.8, 7.9],
+      [32, 9],
+    ],
+  );
   for (const c of found) assert.ok(abstract.includes(c.quote));
   assert.deepEqual(findComparisons(recordByPmid("40000002").abstract), []);
 });
@@ -56,7 +82,11 @@ test("comparaisons : citées mot pour mot, jamais entre unités différentes", (
 test("entités : indexation vérifiée, dénomination seule proposée", () => {
   const { entities, relations } = extractEntities({
     ...recordByPmid("40000001"),
-    meshHeadings: [{ name: "Adalimumab", id: "D1", qualifiers: ["therapeutic use"] }, { name: "Arthritis, Rheumatoid", id: "D2", qualifiers: ["drug therapy"] }, { name: "Humans", id: "D3", qualifiers: [] }],
+    meshHeadings: [
+      { name: "Adalimumab", id: "D1", qualifiers: ["therapeutic use"] },
+      { name: "Arthritis, Rheumatoid", id: "D2", qualifiers: ["drug therapy"] },
+      { name: "Humans", id: "D3", qualifiers: [] },
+    ],
   });
   const get = (id) => entities.find((e) => e.id === id);
   assert.equal(get("drug:adalimumab").status, "verified");
@@ -71,7 +101,11 @@ test("entités : indexation vérifiée, dénomination seule proposée", () => {
 
 const record = recordByPmid("40000001");
 const claims = [
-  { kind: "result", statement: "ACR20 response was maintained in 84.1% and 83.6% of patients.", quote: "ACR20 response at week 52 was maintained in 84.1% and 83.6% of patients, respectively." },
+  {
+    kind: "result",
+    statement: "ACR20 response was maintained in 84.1% and 83.6% of patients.",
+    quote: "ACR20 response at week 52 was maintained in 84.1% and 83.6% of patients, respectively.",
+  },
 ];
 const version = (o = {}) => ({ title: "Adalimumab", dek: "", summary: "", sections: [], keyPoints: [], ...o });
 const verify = (content, extra = {}) => verifyArticle({ record, study: classifyStudy(record), claims: verifyClaims(claims, record), content, ...extra });
@@ -84,16 +118,25 @@ test("preuves : une affirmation fidèle est soutenue, une citation inventée ou 
 });
 
 test("preuves : article fidèle dans trois langues", () => {
-  const r = verify({
-    fr: version({ summary: "Chez 526 adultes, la réponse ACR20 à 52 semaines était de 84,1 % contre 83,6 % avec l'adalimumab." }),
-    en: version({ summary: "In 526 adults, ACR20 response at 52 weeks was 84.1% versus 83.6% with adalimumab." }),
-    ar: version({ summary: "لدى 526 بالغًا، بلغت استجابة ACR20 بعد 52 أسبوعًا 84.1% مقابل 83.6% مع adalimumab." }),
-  }, { drugs: ["Adalimumab"] });
+  const r = verify(
+    {
+      fr: version({ summary: "Chez 526 adultes, la réponse ACR20 à 52 semaines était de 84,1 % contre 83,6 % avec l'adalimumab." }),
+      en: version({ summary: "In 526 adults, ACR20 response at 52 weeks was 84.1% versus 83.6% with adalimumab." }),
+      ar: version({ summary: "لدى 526 بالغًا، بلغت استجابة ACR20 بعد 52 أسبوعًا 84.1% مقابل 83.6% مع adalimumab." }),
+    },
+    { drugs: ["Adalimumab"] },
+  );
   assert.equal(r.verdict, "verified", JSON.stringify(r.issues));
 });
 
 test("preuves : chiffre inventé, unité fausse, identifiant inventé, médicament oublié", () => {
-  assert.deepEqual([verify({ fr: version({ summary: "Réponse chez 91 % des patients." }) }).verdict, codes(verify({ fr: version({ summary: "Réponse chez 91 % des patients." }) }))], ["blocked", ["number-absent"]]);
+  assert.deepEqual(
+    [
+      verify({ fr: version({ summary: "Réponse chez 91 % des patients." }) }).verdict,
+      codes(verify({ fr: version({ summary: "Réponse chez 91 % des patients." }) })),
+    ],
+    ["blocked", ["number-absent"]],
+  );
   assert.deepEqual(codes(verify({ en: version({ summary: "over 52 months" }) })), ["unit-mismatch"]);
   assert.deepEqual(codes(verify({ en: version({ summary: "Trial NCT99999999" }) })), ["identifier-absent"]);
   assert.deepEqual(codes(verify({ fr: version({ title: "Étude" }) }, { drugs: ["Adalimumab"] })), ["drug-missing"]);
@@ -105,7 +148,11 @@ test("preuves : étude animale non signalée, résultat nul masqué, rétractati
   assert.equal(verifyArticle({ ...base, content: { fr: version({ summary: "Un peptide améliore la glycémie des patients." }) } }).verdict, "blocked");
   assert.equal(verifyArticle({ ...base, content: { fr: version({ summary: "Chez la souris, un peptide améliore la glycémie." }) } }).verdict, "verified");
   const nul = { ...record, abstract: `${record.abstract} The drug did not improve survival.` };
-  assert.ok(codes(verifyArticle({ record: nul, study: null, claims: [], content: { fr: version({ summary: "Le traitement améliore la survie." }) } })).includes("null-result-hidden"));
+  assert.ok(
+    codes(verifyArticle({ record: nul, study: null, claims: [], content: { fr: version({ summary: "Le traitement améliore la survie." }) } })).includes(
+      "null-result-hidden",
+    ),
+  );
   assert.equal(verify({ fr: version() }, { retraction: "retracted" }).verdict, "blocked");
 });
 
@@ -131,14 +178,20 @@ test("classement : une étude préclinique pertinente reste admissible", () => {
 
 test("classement : un quasi-doublon de l'archive est refusé", () => {
   const known = recordByPmid("40000001");
-  const similarity = buildSimilarity([{ id: "pmid-1", title: known.title, abstract: known.abstract }, ...records().slice(1).map((r) => ({ id: `pmid-${r.pmid}`, title: r.title, abstract: r.abstract }))]);
+  const similarity = buildSimilarity([
+    { id: "pmid-1", title: known.title, abstract: known.abstract },
+    ...records()
+      .slice(1)
+      .map((r) => ({ id: `pmid-${r.pmid}`, title: r.title, abstract: r.abstract })),
+  ]);
   const r = rankRecord({ ...known, pmid: "9" }, topic("biosimilaires"), { now: NOW, similarity });
   assert.equal(r.exclusion, "duplicate");
 });
 
 test("comparaison entre deux groupes nommés : reconnue, et pas quand le second groupe manque", async () => {
   const { findComparisons } = await import("../../src/genesis/science/study.js");
-  const text = "The primary endpoint occurred in 14.2% of patients in the finerenone group and 19.8% in the placebo group (hazard ratio 0.70; 95% CI, 0.57 to 0.86).";
+  const text =
+    "The primary endpoint occurred in 14.2% of patients in the finerenone group and 19.8% in the placebo group (hazard ratio 0.70; 95% CI, 0.57 to 0.86).";
   const [c] = findComparisons(text);
   assert.deepEqual([c.values, c.unit], [[14.2, 19.8], "%"]);
   assert.equal(c.quote, text);

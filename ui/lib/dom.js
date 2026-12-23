@@ -23,16 +23,27 @@ export function append(el, children) {
 /** Remplace le contenu en gardant le focus et le défilement quand l'élément actif existe encore. */
 export function fill(el, ...children) {
   const active = document.activeElement;
-  const key = active && el.contains(active) ? active.dataset?.key ?? active.id : null;
+  const key = active && el.contains(active) ? (active.dataset?.key ?? active.id) : null;
   const caret = key && "selectionStart" in active ? active.selectionStart : null;
   const scrolls = [...el.querySelectorAll("[data-scroll]")].map((s) => [s.dataset.scroll, s.scrollTop, s.scrollLeft]);
   el.replaceChildren();
   append(el, children);
-  for (const [name, top, left] of scrolls) { const s = el.querySelector(`[data-scroll="${name}"]`); if (s) { s.scrollTop = top; s.scrollLeft = left; } }
+  for (const [name, top, left] of scrolls) {
+    const s = el.querySelector(`[data-scroll="${name}"]`);
+    if (s) {
+      s.scrollTop = top;
+      s.scrollLeft = left;
+    }
+  }
   if (key) {
     const next = el.querySelector(`[data-key="${CSS.escape(key)}"]`) ?? document.getElementById(key);
     next?.focus({ preventScroll: true });
-    if (caret !== null) try { next?.setSelectionRange(caret, caret); } catch { /* champ sans curseur */ }
+    if (caret !== null)
+      try {
+        next?.setSelectionRange(caret, caret);
+      } catch {
+        /* champ sans curseur */
+      }
   }
   return el;
 }

@@ -6,8 +6,16 @@
 import { extractNumbers, normalizeText, NumberIndex } from "./numbers.js";
 import { drugKey } from "./entities.js";
 
-const squash = (s) => normalizeText(s).toLowerCase().replace(/[“”«»"]/g, '"').replace(/[’‘]/g, "'").replace(/[−–—]/g, "-").replace(/\s+/g, " ").trim();
-const allText = (c) => [c.title, c.dek, c.summary, ...(c.sections ?? []).flatMap((s) => [s.heading, s.content]), ...(c.keyPoints ?? [])].filter(Boolean).join("\n");
+const squash = (s) =>
+  normalizeText(s)
+    .toLowerCase()
+    .replace(/[“”«»"]/g, '"')
+    .replace(/[’‘]/g, "'")
+    .replace(/[−–—]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+const allText = (c) =>
+  [c.title, c.dek, c.summary, ...(c.sections ?? []).flatMap((s) => [s.heading, s.content]), ...(c.keyPoints ?? [])].filter(Boolean).join("\n");
 
 const PRECLINICAL = {
   fr: /précliniq|souris|\brats?\b|animal|in vitro|cellul|modèle|murin/i,
@@ -29,7 +37,8 @@ const ADVICE = {
   en: /\b(?:you should|you must|ask your doctor|stop taking|take this)\b/i,
   ar: /(?:يجب عليك|ينبغي لك|اسأل طبيبك|توقف عن تناول)/u,
 };
-const NULL_RESULT = /\b(?:did not (?:significantly )?(?:improve|reduce|differ|meet|increase|prolong)|no (?:significant|statistically significant) (?:difference|improvement|effect|benefit)|failed to|was not (?:superior|non-?inferior|significant)|not significantly different)\b/i;
+const NULL_RESULT =
+  /\b(?:did not (?:significantly )?(?:improve|reduce|differ|meet|increase|prolong)|no (?:significant|statistically significant) (?:difference|improvement|effect|benefit)|failed to|was not (?:superior|non-?inferior|significant)|not significantly different)\b/i;
 
 /** Affirmations de la représentation canonique confrontées au texte source. */
 export function verifyClaims(claims, record) {
@@ -60,7 +69,8 @@ export function verifyArticle({ record, canonical, content, study, claims, drugs
 
   for (const c of claims) {
     if (c.support === "contradicted") add("critical", "claim-contradicted", null, { statement: c.statement, values: c.details });
-    if (c.support === "unsupported") add(["result", "conclusion", "safety"].includes(c.kind) ? "critical" : "major", "claim-unsupported", null, { statement: c.statement });
+    if (c.support === "unsupported")
+      add(["result", "conclusion", "safety"].includes(c.kind) ? "critical" : "major", "claim-unsupported", null, { statement: c.statement });
   }
 
   const values = {};
@@ -72,10 +82,15 @@ export function verifyArticle({ record, canonical, content, study, claims, drugs
     for (const n of found) {
       const trivial = !n.unit && n.decimals === 0 && n.value <= 10;
       const status = source.lookup(n);
-      const excerpt = normalizeText(text).slice(Math.max(0, n.index - 45), n.index + n.raw.length + 30).replace(/\s+/g, " ").trim();
+      const excerpt = normalizeText(text)
+        .slice(Math.max(0, n.index - 45), n.index + n.raw.length + 30)
+        .replace(/\s+/g, " ")
+        .trim();
       checked += 1;
-      if (status === "rounded") { rounded += 1; add("minor", "number-rounded", lang, { value: n.raw, excerpt }); }
-      else if (status === "unit") add("critical", "unit-mismatch", lang, { value: `${n.raw} ${n.unit}`, excerpt });
+      if (status === "rounded") {
+        rounded += 1;
+        add("minor", "number-rounded", lang, { value: n.raw, excerpt });
+      } else if (status === "unit") add("critical", "unit-mismatch", lang, { value: `${n.raw} ${n.unit}`, excerpt });
       else if (status === "absent" && !trivial) add("critical", "number-absent", lang, { value: n.unit ? `${n.raw} ${n.unit}` : n.raw, excerpt });
     }
     stats.numbers[lang] = { checked, rounded };
@@ -90,10 +105,13 @@ export function verifyArticle({ record, canonical, content, study, claims, drugs
     const keys = new Set((text.match(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9-]{3,}/g) ?? []).map(drugKey));
     for (const d of drugs) {
       const k = drugKey(d);
-      if (![...keys].some((x) => x === k || (k.length >= 6 && (x.startsWith(k) || x.startsWith(k.slice(0, -1)))))) add("major", "drug-missing", lang, { value: d });
+      if (![...keys].some((x) => x === k || (k.length >= 6 && (x.startsWith(k) || x.startsWith(k.slice(0, -1))))))
+        add("major", "drug-missing", lang, { value: d });
     }
     const ids = text.match(/\bNCT\d{8}\b|\b10\.\d{4,9}\/\S+/g) ?? [];
-    for (const id of ids) if (!`${record.abstract} ${record.doi} ${(record.dataBanks ?? []).map((b) => b.id).join(" ")}`.includes(id.replace(/[.,;)]+$/, ""))) add("critical", "identifier-absent", lang, { value: id });
+    for (const id of ids)
+      if (!`${record.abstract} ${record.doi} ${(record.dataBanks ?? []).map((b) => b.id).join(" ")}`.includes(id.replace(/[.,;)]+$/, "")))
+        add("critical", "identifier-absent", lang, { value: id });
   }
 
   const langs = Object.keys(content);
@@ -120,6 +138,9 @@ export function revisionNotes(issues) {
   return issues
     .filter((i) => i.severity !== "minor")
     .slice(0, 12)
-    .map((i) => `- [${i.lang ?? "all languages"}] ${i.code}${i.value ? `: ${i.value}` : ""}${i.excerpt ? ` in « ${i.excerpt} »` : ""}${i.statement ? `: ${i.statement}` : ""}${i.values ? ` (${i.values.join(", ")})` : ""}`)
+    .map(
+      (i) =>
+        `- [${i.lang ?? "all languages"}] ${i.code}${i.value ? `: ${i.value}` : ""}${i.excerpt ? ` in « ${i.excerpt} »` : ""}${i.statement ? `: ${i.statement}` : ""}${i.values ? ` (${i.values.join(", ")})` : ""}`,
+    )
     .join("\n");
 }

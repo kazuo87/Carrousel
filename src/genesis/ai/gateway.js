@@ -38,31 +38,58 @@ export class AiGateway {
     return this.accountIssue ?? "ready";
   }
 
-  get usable() { return this.status() === "ready"; }
+  get usable() {
+    return this.status() === "ready";
+  }
 
   async call({ mission, purpose, model, system, prompt, schema, maxTokens, effort = this.settings.get("effort"), signal }) {
     const status = this.status();
     if (status !== "ready") throw new PauseSignal("credentials", `IA indisponible : ${status}`);
-    const key = createHash("sha256").update(JSON.stringify([this.provider.id, model, effort, system, prompt, schema])).digest("hex");
+    const key = createHash("sha256")
+      .update(JSON.stringify([this.provider.id, model, effort, system, prompt, schema]))
+      .digest("hex");
     const at = this.now();
     const cached = this.db.get("SELECT value FROM cache WHERE key = ? AND expires_at > ?", key, at.toISOString());
     if (cached) return { ...json.parse(cached.value), usd: 0, cached: true };
-    if (at.getTime() < this.openUntil) throw Object.assign(new AiError("circuit", "service IA instable, reprise différée"), { retryAfterMs: this.openUntil - at.getTime() });
+    if (at.getTime() < this.openUntil)
+      throw Object.assign(new AiError("circuit", "service IA instable, reprise différée"), { retryAfterMs: this.openUntil - at.getTime() });
 
     const reserved = estimateMax(model, { characters: system.length + prompt.length + JSON.stringify(schema).length, maxTokens });
-    const id = this.treasury.reserve({ provider: this.provider.id, model, purpose, civilizationId: mission.civilizationId, missionId: mission.id, missionBudget: mission.budgetUsd, usd: reserved });
+    const id = this.treasury.reserve({
+      provider: this.provider.id,
+      model,
+      purpose,
+      civilizationId: mission.civilizationId,
+      missionId: mission.id,
+      missionBudget: mission.budgetUsd,
+      usd: reserved,
+    });
     const started = Date.now();
     try {
       const r = await this.provider.generate({ model, system, prompt, schema, maxTokens, effort, signal });
       this.treasury.settle(id, { status: "ok", usd: r.usd, usage: r.usage, model: r.model, durationMs: Date.now() - started });
       this.failures = 0;
       const value = { data: r.data, model: r.model };
-      this.db.run("INSERT OR REPLACE INTO cache (key, namespace, value, created_at, expires_at) VALUES (?, 'ai', ?, ?, ?)", key, json.text(value), at.toISOString(), new Date(at.getTime() + CACHE_DAYS * 86_400_000).toISOString());
+      this.db.run(
+        "INSERT OR REPLACE INTO cache (key, namespace, value, created_at, expires_at) VALUES (?, 'ai', ?, ?, ?)",
+        key,
+        json.text(value),
+        at.toISOString(),
+        new Date(at.getTime() + CACHE_DAYS * 86_400_000).toISOString(),
+      );
       return { ...value, usd: r.usd, cached: false };
     } catch (raw) {
       const err = raw instanceof AiError ? raw : new AiError("unknown", raw?.message ?? String(raw), { usd: null });
       // Montant inconnu : on compte le majorant réservé, jamais zéro.
-      this.treasury.settle(id, { status: err.kind, usd: err.usd ?? reserved, usage: err.usage ?? {}, model: err.model, durationMs: Date.now() - started, error: err.message, estimated: err.usd === null });
+      this.treasury.settle(id, {
+        status: err.kind,
+        usd: err.usd ?? reserved,
+        usage: err.usage ?? {},
+        model: err.model,
+        durationMs: Date.now() - started,
+        error: err.message,
+        estimated: err.usd === null,
+      });
       if (err.kind === "auth" || err.kind === "billing") {
         this.accountIssue = err.kind === "auth" ? "rejected" : "billing";
         this.bus.emit("ai.account", { civilizationId: "council", payload: { status: this.accountIssue } });

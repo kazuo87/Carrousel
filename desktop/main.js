@@ -18,26 +18,54 @@ const ROOT = path.resolve(here, "..");
 const ORIGIN = "genesis://app";
 const PRODUCT = "CARROUSEL GENESIS";
 const EXTERNAL_HOSTS = new Set([
-  "pubmed.ncbi.nlm.nih.gov", "pmc.ncbi.nlm.nih.gov", "www.ncbi.nlm.nih.gov", "pubchem.ncbi.nlm.nih.gov", "doi.org",
-  "clinicaltrials.gov", "europepmc.org", "www.crossref.org", "open.fda.gov", "www.uniprot.org", "www.rcsb.org", "console.anthropic.com", "platform.claude.com",
+  "pubmed.ncbi.nlm.nih.gov",
+  "pmc.ncbi.nlm.nih.gov",
+  "www.ncbi.nlm.nih.gov",
+  "pubchem.ncbi.nlm.nih.gov",
+  "doi.org",
+  "clinicaltrials.gov",
+  "europepmc.org",
+  "www.crossref.org",
+  "open.fda.gov",
+  "www.uniprot.org",
+  "www.rcsb.org",
+  "console.anthropic.com",
+  "platform.claude.com",
 ]);
 const CSP = [
-  "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self' data: blob:", "font-src 'self'",
-  "connect-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'", "object-src 'none'",
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
 ].join("; ");
 const MIME = {
-  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-  ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json; charset=utf-8", ".woff2": "font/woff2",
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".json": "application/json; charset=utf-8",
+  ".woff2": "font/woff2",
 };
 
-protocol.registerSchemesAsPrivileged([
-  { scheme: "genesis", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
-]);
+protocol.registerSchemesAsPrivileged([{ scheme: "genesis", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 app.setName(PRODUCT);
 app.setAppUserModelId("org.carrousel.genesis");
 app.enableSandbox();
 
-const location = resolveUserData({ env: process.env, exePath: app.getPath("exe"), defaultDir: path.join(app.getPath("appData"), PRODUCT), isPackaged: app.isPackaged });
+const location = resolveUserData({
+  env: process.env,
+  exePath: app.getPath("exe"),
+  defaultDir: path.join(app.getPath("appData"), PRODUCT),
+  isPackaged: app.isPackaged,
+});
 fs.mkdirSync(location.dir, { recursive: true });
 app.setPath("userData", path.join(location.dir, "profil"));
 const engineDir = path.join(location.dir, "moteur");
@@ -53,7 +81,9 @@ let quitting = false;
 const logFile = path.join(location.dir, "journal.log");
 try {
   if (fs.existsSync(logFile) && fs.statSync(logFile).size > 5_000_000) fs.renameSync(logFile, `${logFile}.1`);
-} catch { /* un journal verrouillé n'empêche pas le démarrage */ }
+} catch {
+  /* un journal verrouillé n'empêche pas le démarrage */
+}
 const logStream = fs.createWriteStream(logFile, { flags: "a" });
 logStream.on("error", () => {});
 function log(message) {
@@ -66,7 +96,11 @@ function log(message) {
 const prefsFile = path.join(location.dir, "bureau.json");
 const PREFERENCES = { runInBackground: false, launchAtLogin: false };
 let prefs = { ...PREFERENCES };
-try { prefs = { ...prefs, ...JSON.parse(fs.readFileSync(prefsFile, "utf8")) }; } catch { /* premier lancement */ }
+try {
+  prefs = { ...prefs, ...JSON.parse(fs.readFileSync(prefsFile, "utf8")) };
+} catch {
+  /* premier lancement */
+}
 const savePrefs = () => fsp.writeFile(prefsFile, JSON.stringify(prefs, null, 2));
 
 /* ------------------------------------------- Protocole genesis:// ------------------------------------------ */
@@ -88,7 +122,11 @@ async function handleProtocol(request) {
   const url = new URL(request.url);
   if (url.host !== "app") return respond(404, "introuvable");
   let pathname;
-  try { pathname = decodeURIComponent(url.pathname); } catch { return respond(400, "adresse invalide"); }
+  try {
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    return respond(400, "adresse invalide");
+  }
   if (pathname.includes("\0") || pathname.includes("\\") || pathname.includes("..")) return respond(400, "adresse invalide");
   if (pathname.startsWith("/api/")) {
     // Lecture seulement : toute écriture passe par le canal IPC validé.
@@ -163,7 +201,10 @@ function registerIpc() {
   });
   handle("genesis:backup", async () => {
     const day = new Date().toISOString().slice(0, 10);
-    const { canceled, filePath } = await dialog.showSaveDialog(window, { defaultPath: `carrousel-genesis-${day}.db`, filters: [{ name: "SQLite", extensions: ["db"] }] });
+    const { canceled, filePath } = await dialog.showSaveDialog(window, {
+      defaultPath: `carrousel-genesis-${day}.db`,
+      filters: [{ name: "SQLite", extensions: ["db"] }],
+    });
     return canceled || !filePath ? { ok: false, error: "cancelled" } : engine.command("backup", { file: filePath });
   });
 }
@@ -175,31 +216,57 @@ function openExternal(target) {
   try {
     const url = new URL(target);
     if (url.protocol === "https:" && EXTERNAL_HOSTS.has(url.host)) shell.openExternal(url.href);
-  } catch { /* adresse invalide ignorée */ }
+  } catch {
+    /* adresse invalide ignorée */
+  }
 }
 
 function createWindow({ show = true } = {}) {
   window = new BrowserWindow({
-    title: PRODUCT, width: 1440, height: 900, minWidth: 960, minHeight: 620, show: false, icon: icon(),
-    backgroundColor: "#12304a", autoHideMenuBar: true,
+    title: PRODUCT,
+    width: 1440,
+    height: 900,
+    minWidth: 960,
+    minHeight: 620,
+    show: false,
+    icon: icon(),
+    backgroundColor: "#12304a",
+    autoHideMenuBar: true,
     webPreferences: {
-      preload: path.join(here, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false,
-      webSecurity: true, webviewTag: false, spellcheck: false, devTools: !app.isPackaged,
+      preload: path.join(here, "preload.cjs"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
+      webviewTag: false,
+      spellcheck: false,
+      devTools: !app.isPackaged,
     },
   });
   if (show) window.once("ready-to-show", () => window.show());
-  window.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: "deny" }; });
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    openExternal(url);
+    return { action: "deny" };
+  });
   window.webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith(`${ORIGIN}/`)) { event.preventDefault(); openExternal(url); }
+    if (!url.startsWith(`${ORIGIN}/`)) {
+      event.preventDefault();
+      openExternal(url);
+    }
   });
   window.webContents.on("render-process-gone", (_e, details) => {
     log(`interface interrompue (${details.reason})`);
     if (!quitting && details.reason !== "clean-exit") window?.reload();
   });
   window.on("close", (event) => {
-    if (!quitting && prefs.runInBackground) { event.preventDefault(); window.hide(); }
+    if (!quitting && prefs.runInBackground) {
+      event.preventDefault();
+      window.hide();
+    }
   });
-  window.on("closed", () => { window = null; });
+  window.on("closed", () => {
+    window = null;
+  });
   window.loadURL(`${ORIGIN}/`);
 }
 
@@ -214,11 +281,13 @@ function createTray() {
   if (tray) return;
   tray = new Tray(icon().resize({ width: 16, height: 16 }));
   tray.setToolTip(PRODUCT);
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "Ouvrir / Open / فتح", click: showWindow },
-    { type: "separator" },
-    { label: "Quitter / Quit / إنهاء", click: () => app.quit() },
-  ]));
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "Ouvrir / Open / فتح", click: showWindow },
+      { type: "separator" },
+      { label: "Quitter / Quit / إنهاء", click: () => app.quit() },
+    ]),
+  );
   tray.on("double-click", showWindow);
 }
 
@@ -240,7 +309,9 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     // L'interface n'a aucune raison de joindre le réseau : toute requête hors genesis:// est coupée.
-    session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*", "ftp://*/*"] }, (_d, cb) => cb({ cancel: true }));
+    session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*", "ftp://*/*"] }, (_d, cb) =>
+      cb({ cancel: true }),
+    );
 
     vault = await new Vault({ dir: location.dir, safeStorage }).load();
     engine = new EngineClient({
@@ -261,12 +332,17 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on("activate", showWindow);
-  app.on("window-all-closed", () => { if (!prefs.runInBackground) app.quit(); });
+  app.on("window-all-closed", () => {
+    if (!prefs.runInBackground) app.quit();
+  });
   app.on("before-quit", (event) => {
     if (quitting || !engine) return;
     event.preventDefault();
     quitting = true;
-    engine.stop().finally(() => { destroyTray(); app.quit(); });
+    engine.stop().finally(() => {
+      destroyTray();
+      app.quit();
+    });
   });
 }
 

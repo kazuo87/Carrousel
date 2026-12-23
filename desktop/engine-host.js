@@ -22,7 +22,10 @@ export async function startEngine({ dataDir, env = {}, secrets = {}, onEvent }) 
         const found = [dir, path.join(dir, "data")].find((d) => fs.existsSync(path.join(d, "articles.json")));
         return found ? { ok: true, ...genesis.importFolder(found) } : { ok: false, error: "absent" };
       },
-      backup: async ({ file }) => { await genesis.db.backupTo(file); return { ok: true }; },
+      backup: async ({ file }) => {
+        await genesis.db.backupTo(file);
+        return { ok: true };
+      },
     },
     setSecrets: (s) => genesis.setSecrets(s),
     onPower: (e) => genesis.onPower(e),

@@ -37,9 +37,15 @@ export class Database {
     return st;
   }
 
-  all(sql, ...params) { return this.prepare(sql).all(...params); }
-  get(sql, ...params) { return this.prepare(sql).get(...params); }
-  run(sql, ...params) { return this.prepare(sql).run(...params); }
+  all(sql, ...params) {
+    return this.prepare(sql).all(...params);
+  }
+  get(sql, ...params) {
+    return this.prepare(sql).get(...params);
+  }
+  run(sql, ...params) {
+    return this.prepare(sql).run(...params);
+  }
 
   /** Transaction ; un appel imbriqué utilise un point de sauvegarde. */
   tx(fn) {
@@ -102,7 +108,11 @@ export class Database {
 export const json = {
   parse(text, fallback = null) {
     if (text === null || text === undefined) return fallback;
-    try { return JSON.parse(text); } catch { return fallback; }
+    try {
+      return JSON.parse(text);
+    } catch {
+      return fallback;
+    }
   },
   text: (value) => JSON.stringify(value ?? null),
 };

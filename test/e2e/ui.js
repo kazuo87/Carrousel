@@ -13,13 +13,38 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright-core");
 const out = process.argv[2] ? path.resolve(process.argv[2]) : null;
 if (out) fs.mkdirSync(out, { recursive: true });
-const VIEWS = ["genesis", "council", "radar", "carrousel", "molecules", "clinical", "evidence", "visual", "universe", "agents", "missions", "memory", "costs", "health", "settings"];
+const VIEWS = [
+  "genesis",
+  "council",
+  "radar",
+  "carrousel",
+  "molecules",
+  "clinical",
+  "evidence",
+  "visual",
+  "universe",
+  "agents",
+  "missions",
+  "memory",
+  "costs",
+  "health",
+  "settings",
+];
 const checks = [];
-const ok = (name, detail = "") => { checks.push({ name, detail }); console.log(`OK  ${name}${detail ? ` : ${detail}` : ""}`); };
+const ok = (name, detail = "") => {
+  checks.push({ name, detail });
+  console.log(`OK  ${name}${detail ? ` : ${detail}` : ""}`);
+};
 
 /* ---------------------------------------------- Contraste (WCAG) ---------------------------------------------- */
-const lum = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const lum = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ratio = (a, b) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
 
 const executablePath = process.env.CHROMIUM ?? ["/opt/pw-browsers/chromium", "/usr/bin/google-chrome"].find((f) => fs.existsSync(f));
 const server = await startDevServer({ cycles: 10 });
@@ -29,20 +54,50 @@ try {
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => { if (["error", "warning"].includes(m.type())) errors.push(`${m.text()} ${m.location().url}`); });
-  const go = async (v) => { await page.goto(`${server.url}/#/${v}`); await page.waitForFunction((x) => document.querySelector("#main")?.childElementCount && document.title && location.hash.startsWith(`#/${x}`), v.split("?")[0]); await page.waitForTimeout(260); };
+  page.on("console", (m) => {
+    if (["error", "warning"].includes(m.type())) errors.push(`${m.text()} ${m.location().url}`);
+  });
+  const go = async (v) => {
+    await page.goto(`${server.url}/#/${v}`);
+    await page.waitForFunction(
+      (x) => document.querySelector("#main")?.childElementCount && document.title && location.hash.startsWith(`#/${x}`),
+      v.split("?")[0],
+    );
+    await page.waitForTimeout(260);
+  };
 
   // 1. Toutes les vues, trois langues, deux tailles : aucune erreur, aucun débordement, aucun texte non traduit.
   for (const lang of process.env.UI_QUICK ? [] : ["fr", "en", "ar"]) {
     server.world.g.settings.update({ interfaceLanguage: lang });
-    await go("genesis"); await page.reload(); await page.waitForTimeout(500);
+    await go("genesis");
+    await page.reload();
+    await page.waitForTimeout(500);
     for (const v of VIEWS) {
       await go(v);
       const r = await page.evaluate(() => {
         const main = document.querySelector("#main");
-        const raw = [...document.querySelectorAll("body *")].filter((e) => !e.children.length && /^(nav|state|reason|outcome|criterion|entity|relation|issue|study|mission|event|check|log|attempt)\.[a-z-]+/.test(e.textContent)).map((e) => e.textContent);
-        const cut = [...main.querySelectorAll("button, h1, h2, h3, th, .label")].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== "visible").map((e) => e.textContent.slice(0, 40));
-        return { over: main.scrollWidth - main.clientWidth, raw, cut, dir: document.documentElement.dir, h1: document.querySelectorAll("h1").length, unnamed: [...document.querySelectorAll("button, a[href], input, select")].filter((e) => e.offsetParent && !(e.textContent.trim() || e.getAttribute("aria-label") || e.labels?.length || e.title || e.querySelector("img[alt]:not([alt=\"\"])"))).length };
+        const raw = [...document.querySelectorAll("body *")]
+          .filter(
+            (e) =>
+              !e.children.length &&
+              /^(nav|state|reason|outcome|criterion|entity|relation|issue|study|mission|event|check|log|attempt)\.[a-z-]+/.test(e.textContent),
+          )
+          .map((e) => e.textContent);
+        const cut = [...main.querySelectorAll("button, h1, h2, h3, th, .label")]
+          .filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== "visible")
+          .map((e) => e.textContent.slice(0, 40));
+        return {
+          over: main.scrollWidth - main.clientWidth,
+          raw,
+          cut,
+          dir: document.documentElement.dir,
+          h1: document.querySelectorAll("h1").length,
+          unnamed: [...document.querySelectorAll("button, a[href], input, select")].filter(
+            (e) =>
+              e.offsetParent &&
+              !(e.textContent.trim() || e.getAttribute("aria-label") || e.labels?.length || e.title || e.querySelector('img[alt]:not([alt=""])')),
+          ).length,
+        };
       });
       assert.ok(r.over <= 1, `${v} (${lang}) déborde de ${r.over} px`);
       assert.deepEqual(r.raw, [], `${v} (${lang}) : clés brutes`);
@@ -56,25 +111,65 @@ try {
   if (!process.env.UI_QUICK) ok("quinze vues, trois langues", "aucun débordement, aucune clé brute, toutes les commandes nommées");
 
   server.world.g.settings.update({ interfaceLanguage: "fr" });
-  for (const [width, height] of process.env.UI_QUICK ? [] : [[960, 620], [1920, 1080], [400, 800]]) {
+  for (const [width, height] of process.env.UI_QUICK
+    ? []
+    : [
+        [960, 620],
+        [1920, 1080],
+        [400, 800],
+      ]) {
     await page.setViewportSize({ width, height });
-    await go("genesis"); await page.reload(); await page.waitForTimeout(400);
-    for (const v of VIEWS) { await go(v); const over = await page.evaluate(() => { const m = document.querySelector("#main"); return m.scrollWidth - m.clientWidth; }); assert.ok(over <= 1, `${v} à ${width} px déborde de ${over}`); }
-    if (out) { await go("genesis"); await page.waitForTimeout(500); await page.screenshot({ path: path.join(out, `genesis-${width}.png`) }); }
+    await go("genesis");
+    await page.reload();
+    await page.waitForTimeout(400);
+    for (const v of VIEWS) {
+      await go(v);
+      const over = await page.evaluate(() => {
+        const m = document.querySelector("#main");
+        return m.scrollWidth - m.clientWidth;
+      });
+      assert.ok(over <= 1, `${v} à ${width} px déborde de ${over}`);
+    }
+    if (out) {
+      await go("genesis");
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: path.join(out, `genesis-${width}.png`) });
+    }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   if (!process.env.UI_QUICK) ok("largeurs 400, 960 et 1920 px");
 
   // 2. Accueil : ni les noms, ni les textes, ni les organismes ne se recouvrent, jusqu'à la taille minimale de la fenêtre.
-  for (const [width, height] of [[1440, 900], [960, 620], [1920, 1080], [1280, 720]]) {
+  for (const [width, height] of [
+    [1440, 900],
+    [960, 620],
+    [1920, 1080],
+    [1280, 720],
+  ]) {
     await page.setViewportSize({ width, height });
-    await go("genesis"); await page.reload(); await page.waitForTimeout(1300);
+    await go("genesis");
+    await page.reload();
+    await page.waitForTimeout(1300);
     const hits = await page.evaluate(async () => {
       const { app } = await import("/lib/app.js");
-      const boxes = [...document.querySelectorAll(".genesis .label, .genesis .intro, .genesis .figs, .genesis .side")].map((e) => { const r = e.getBoundingClientRect(); return { n: e.textContent.slice(0, 14), l: r.left, t: r.top, r: r.right, b: r.bottom }; });
-      const discs = [...app.stage.bodies.values()].map((b) => ({ n: `disque ${b.id}`, l: b.x - b.r * 0.9, t: b.y - b.r * 0.9, r: b.x + b.r * 0.9, b: b.y + b.r * 0.9 }));
-      const all = [...boxes, ...discs]; const bad = [];
-      all.forEach((p, i) => all.slice(i + 1).forEach((q) => { if (p.l < q.r - 1 && p.r > q.l + 1 && p.t < q.b - 1 && p.b > q.t + 1) bad.push(`${p.n} / ${q.n}`); }));
+      const boxes = [...document.querySelectorAll(".genesis .label, .genesis .intro, .genesis .figs, .genesis .side")].map((e) => {
+        const r = e.getBoundingClientRect();
+        return { n: e.textContent.slice(0, 14), l: r.left, t: r.top, r: r.right, b: r.bottom };
+      });
+      const discs = [...app.stage.bodies.values()].map((b) => ({
+        n: `disque ${b.id}`,
+        l: b.x - b.r * 0.9,
+        t: b.y - b.r * 0.9,
+        r: b.x + b.r * 0.9,
+        b: b.y + b.r * 0.9,
+      }));
+      const all = [...boxes, ...discs];
+      const bad = [];
+      all.forEach((p, i) =>
+        all.slice(i + 1).forEach((q) => {
+          if (p.l < q.r - 1 && p.r > q.l + 1 && p.t < q.b - 1 && p.b > q.t + 1) bad.push(`${p.n} / ${q.n}`);
+        }),
+      );
       return bad;
     });
     assert.deepEqual(hits, [], `accueil ${width} × ${height}`);
@@ -86,10 +181,22 @@ try {
   let worst = [99, ""];
   for (const v of VIEWS) {
     await go(v);
-    const c = await page.evaluate(() => { const s = getComputedStyle(document.body); return { field: document.body.dataset.field, ...Object.fromEntries(["--ink", "--soft", "--accent", "--on-accent", "--solid"].map((k) => [k, s.getPropertyValue(k).trim()])) }; });
+    const c = await page.evaluate(() => {
+      const s = getComputedStyle(document.body);
+      return {
+        field: document.body.dataset.field,
+        ...Object.fromEntries(["--ink", "--soft", "--accent", "--on-accent", "--solid"].map((k) => [k, s.getPropertyValue(k).trim()])),
+      };
+    });
     const hex = (x) => (x.length === 4 ? `#${[...x.slice(1)].map((d) => d + d).join("")}` : x);
-    for (const ink of ["--ink", "--soft"]) for (const bg of [...FIELDS[c.field], c["--solid"]]) { const r = ratio(hex(c[ink]), bg); if (r < worst[0]) worst = [r, `${ink} sur ${c.field}`]; assert.ok(r >= 4.5, `${ink} sur ${c.field} ${bg} : ${r.toFixed(2)}`); }
-    const r = ratio(hex(c["--on-accent"]), hex(c["--accent"])); assert.ok(r >= 4.5, `bouton ${c.field} : ${r.toFixed(2)}`);
+    for (const ink of ["--ink", "--soft"])
+      for (const bg of [...FIELDS[c.field], c["--solid"]]) {
+        const r = ratio(hex(c[ink]), bg);
+        if (r < worst[0]) worst = [r, `${ink} sur ${c.field}`];
+        assert.ok(r >= 4.5, `${ink} sur ${c.field} ${bg} : ${r.toFixed(2)}`);
+      }
+    const r = ratio(hex(c["--on-accent"]), hex(c["--accent"]));
+    assert.ok(r >= 4.5, `bouton ${c.field} : ${r.toFixed(2)}`);
   }
   ok("contraste", `minimum ${worst[0].toFixed(2)}:1 (${worst[1]}), seuil 4,5:1`);
 
@@ -101,13 +208,19 @@ try {
   const word = server.world.g.archive.articles({ limit: 1 }).articles[0].title.split(" ")[0];
   await page.keyboard.type(word.slice(0, 5), { delay: 5 });
   await page.waitForFunction((w) => document.querySelector("#search .item")?.textContent.includes(w), word);
-  await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
   await page.waitForFunction(() => location.hash.startsWith("#/carrousel?id=") || !document.querySelector("#inspector").hidden);
   await go("radar");
-  await page.focus(".radar .item"); await page.keyboard.press("Enter");
+  await page.focus(".radar .item");
+  await page.keyboard.press("Enter");
   await page.waitForSelector("#inspector:not([hidden]) .crit");
   await page.keyboard.press("Escape");
-  assert.equal(await page.evaluate(() => document.querySelector("#inspector").hidden && document.activeElement.classList.contains("item")), true, "le focus revient à la ligne d'origine");
+  assert.equal(
+    await page.evaluate(() => document.querySelector("#inspector").hidden && document.activeElement.classList.contains("item")),
+    true,
+    "le focus revient à la ligne d'origine",
+  );
   ok("clavier : évitement, recherche, fiche, échappement, retour du focus");
 
   // 5. Preuves : la citation surlignée est bien celle de l'affirmation.
@@ -115,14 +228,32 @@ try {
   const n = await page.locator(".proof .item").count();
   for (let i = 0; i < n; i++) {
     await page.click(`[data-key="claim-${i}"]`);
-    const [claim, on] = await page.evaluate((k) => [document.querySelector(`[data-key="claim-${k}"] [lang=en]`).textContent, [...document.querySelectorAll("mark.on")].map((m) => m.textContent).join("")], i);
-    const flat = (s) => s.replace(/[A-Z]{4,}: |\s+/g, " ").replace(/\s+/g, " ").replace(/[. ]+$/, "").trim();
+    const [claim, on] = await page.evaluate(
+      (k) => [
+        document.querySelector(`[data-key="claim-${k}"] [lang=en]`).textContent,
+        [...document.querySelectorAll("mark.on")].map((m) => m.textContent).join(""),
+      ],
+      i,
+    );
+    const flat = (s) =>
+      s
+        .replace(/[A-Z]{4,}: |\s+/g, " ")
+        .replace(/\s+/g, " ")
+        .replace(/[. ]+$/, "")
+        .trim();
     assert.equal(flat(on), flat(claim), `affirmation ${i}`);
   }
   ok("preuves", `${n} affirmations, chacune surligne sa phrase exacte`);
 
+  await go("molecules");
+  await page.selectOption('[data-key="vs"]', { index: 1 });
+  await page.waitForFunction(() => [...document.querySelectorAll("#main h2")].some((e) => e.textContent === "Comparer"));
+  assert.equal(await page.locator("#main table").first().locator("tbody tr").count(), 9);
+  ok("comparaison de deux molécules");
+
   // 6. Un cycle réel anime l'accueil et met les chiffres à jour ; rien ne bouge sans événement.
-  await go("genesis"); await page.waitForTimeout(1800);
+  await go("genesis");
+  await page.waitForTimeout(1800);
   const before = await page.textContent(".genesis .figs");
   await page.click('[data-key="run"]');
   await page.waitForFunction((x) => document.querySelector(".genesis .figs").textContent !== x, before, { timeout: 8000 });
@@ -130,7 +261,10 @@ try {
   ok("cycle en direct", "chiffres et avis mis à jour par les événements du moteur");
 
   // 7. Texte hostile dans les données : affiché, jamais interprété.
-  server.world.g.db.run("UPDATE publications SET title = ? WHERE pmid = (SELECT pmid FROM publications LIMIT 1)", '<img src=x onerror="window.__x=1"><script>window.__x=1</script>');
+  server.world.g.db.run(
+    "UPDATE publications SET title = ? WHERE pmid = (SELECT pmid FROM publications LIMIT 1)",
+    '<img src=x onerror="window.__x=1"><script>window.__x=1</script>',
+  );
   server.world.g.db.run("UPDATE entities SET label = ? WHERE id = (SELECT id FROM entities WHERE type='drug' LIMIT 1)", '<img src=x onerror="window.__x=1">');
   for (const v of ["radar?days=365", "molecules", "memory", "universe"]) await go(v);
   assert.equal(await page.evaluate(() => window.__x), undefined);
@@ -138,8 +272,12 @@ try {
 
   // 8. Mouvement réduit : la scène ne tourne plus.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await go("genesis"); await page.reload(); await page.waitForTimeout(700);
-  const a = await page.locator("#stage").screenshot(); await page.waitForTimeout(500); const b = await page.locator("#stage").screenshot();
+  await go("genesis");
+  await page.reload();
+  await page.waitForTimeout(700);
+  const a = await page.locator("#stage").screenshot();
+  await page.waitForTimeout(500);
+  const b = await page.locator("#stage").screenshot();
   assert.ok(a.equals(b), "la scène est immobile");
   ok("mouvement réduit respecté");
   assert.deepEqual(errors, []);
