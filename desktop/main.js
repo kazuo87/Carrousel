@@ -181,7 +181,7 @@ function openExternal(target) {
 function createWindow({ show = true } = {}) {
   window = new BrowserWindow({
     title: PRODUCT, width: 1440, height: 900, minWidth: 960, minHeight: 620, show: false, icon: icon(),
-    backgroundColor: "#0b0d10", autoHideMenuBar: true,
+    backgroundColor: "#12304a", autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(here, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false,
       webSecurity: true, webviewTag: false, spellcheck: false, devTools: !app.isPackaged,

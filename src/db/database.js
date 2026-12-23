@@ -19,7 +19,12 @@ export class Database {
 
   static async open(file, { migrations = MIGRATIONS } = {}) {
     const database = new Database(file);
-    await database.migrate(migrations);
+    try {
+      await database.migrate(migrations);
+    } catch (err) {
+      database.close(); // sinon Windows garde le fichier verrouillé
+      throw err;
+    }
     return database;
   }
 

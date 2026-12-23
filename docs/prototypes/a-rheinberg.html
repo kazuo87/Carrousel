@@ -1,0 +1,30 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Prototype A : Rheinberg</title>
+<style>
+@font-face{font-family:Instrument;src:url(police-instrument.woff2);font-weight:400 700;font-stretch:75% 100%}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:#0b1a2b;color:#f3efe4;font:15px/1.5 Instrument,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+h1{position:fixed;left:40px;top:30px;margin:0;font-size:46px;line-height:1;font-weight:500;letter-spacing:-.02em}
+.sub{position:fixed;left:42px;top:88px;max-width:290px;color:#c4cfd8}
+.fig{position:fixed;left:42px;bottom:40px;display:flex;gap:44px}.fig b{display:block;font-size:38px;font-weight:500;line-height:1.1;letter-spacing:-.02em}.fig span{color:#c4cfd8}
+button{position:absolute;transform:translate(-50%,0);border:0;background:none;color:inherit;font:inherit;text-align:center;cursor:pointer;padding:6px 12px;border-radius:20px}button b{display:block;font-weight:600;font-size:15px}button span{color:#c4cfd8;font-size:13px}button:focus-visible{outline:2px solid #f3efe4}
+</style><canvas id="c"></canvas><h1>Genesis</h1><p class="sub"></p><div class="fig"></div><main></main>
+<script src="etat.js"></script><script type="module">
+import { paintOrganism, paintDust } from "../../ui/lib/organism.js";
+const { civs, missions, counts, quota } = ETAT, cv = document.querySelector("canvas"), g = cv.getContext("2d");
+const W = innerWidth, H = innerHeight, D = devicePixelRatio; cv.width = W * D; cv.height = H * D; g.scale(D, D);
+const cx = W * .56, cy = H * .49, others = civs.filter((c) => c.id !== "council"), T = {};
+others.forEach((c, i) => { const a = -Math.PI / 2 + i / others.length * Math.PI * 2; T[c.id] = { x: cx + Math.cos(a) * W * .285, y: cy + Math.sin(a) * H * .345, r: 74 + Math.sqrt(c.stats.completed) * 4.2 }; });
+T.council = { x: cx, y: cy, r: 128 };
+for (const c of civs) { const t = T[c.id]; t.img = paintOrganism(c.identity, t.r * 2.5 * D); const b = document.createElement("button"); b.innerHTML = `<b>${c.name[0] + c.name.slice(1).toLowerCase()}</b><span>${c.stats.completed} missions accomplies</span>`; b.style.left = t.x + "px"; b.style.top = t.y + t.r + 8 + "px"; document.querySelector("main").append(b); }
+document.querySelector(".sub").textContent = "Huit civilisations, une lame. Chaque grain qui voyage est une mission réelle.";
+document.querySelector(".fig").innerHTML = [[quota, "articles publiés aujourd'hui"], [counts.publications, "publications lues"], [counts.relations, "relations sourcées"]].map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("");
+const flights = missions.map((m, i) => ({ to: m.civ, from: missions[i - 1]?.cycle === m.cycle ? missions[i - 1].civ : "council" })).filter((f) => f.from !== f.to), dust = paintDust(W, H);
+const field = g.createRadialGradient(cx, cy, 60, cx, cy, W * .62); field.addColorStop(0, "#1d4a63"); field.addColorStop(.45, "#12304a"); field.addColorStop(1, "#0a1626");
+let n = 0, t0 = performance.now(); const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function frame(now) { g.fillStyle = field; g.fillRect(0, 0, W, H); g.drawImage(dust, 0, 0);
+  g.lineWidth = 1; for (const f of civs) for (const r of f.relations) { const a = T[f.id], b = T[r]; g.strokeStyle = "rgb(214 232 240 / .13)"; g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo((a.x + b.x) / 2 + (b.y - a.y) * .14, (a.y + b.y) / 2 - (b.x - a.x) * .14, b.x, b.y); g.stroke(); }
+  for (const c of civs) { const t = T[c.id], s = t.r * 2.5; g.save(); g.translate(t.x, t.y); g.rotate(now / (c.id === "council" ? 90000 : 60000) * (c.identity.symmetry % 2 ? 1 : -1)); g.drawImage(t.img, -s / 2, -s / 2, s, s); g.restore(); }
+  for (let i = 0; i < 26; i++) { const p = (now / 5200 + i / 26 * 3) % 1, f = flights[(i * 7 + Math.floor(now / 5200 + i / 26 * 3)) % flights.length], a = T[f.from], b = T[f.to], q = 1 - p, mx = (a.x + b.x) / 2 + (b.y - a.y) * .14, my = (a.y + b.y) / 2 - (b.x - a.x) * .14; g.fillStyle = `rgb(255 240 205 / ${Math.sin(p * 3.14) * .95})`; g.beginPath(); g.arc(q * q * a.x + 2 * q * p * mx + p * p * b.x, q * q * a.y + 2 * q * p * my + p * p * b.y, 2.4, 0, 7); g.fill(); }
+  n++; if (now - t0 > 1000) { window.fps = n * 1000 / (now - t0); n = 0; t0 = now; } if (!still) requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+</script></html>

@@ -83,17 +83,20 @@ export function findComparisons(text, limit = 4) {
   const patterns = [
     new RegExp(`${num}\\s?${unit}(?:[^.;%\\d]|\\.(?=\\d)){0,60}?\\b(?:versus|vs\\.?|compared with|compared to|than)\\s(?:[^.;\\d]){0,40}?${num}\\s?${unit}?`, "gi"),
     new RegExp(`${num}\\s?${unit}?\\s+and\\s+${num}\\s?${unit}(?=[^.;]{0,80}\\brespectively\\b)`, "gi"),
+    // « 14.2% of patients in the A group and 19.8% in the placebo group » : les deux groupes doivent être nommés.
+    new RegExp(`${num}\\s?${unit}(?=[^.;%\\d]{0,90}\\b(?:group|arm|placebo|controls?|recipients)\\b)[^.;%\\d]{0,110}?\\band\\s(?:[^.;%\\d]){0,30}?${num}\\s?${unit}(?=[^.;%\\d]{0,80}\\b(?:group|arm|placebo|controls?|comparator|recipients)\\b)`, "gi"),
   ];
   for (const re of patterns) {
     for (const m of String(text ?? "").matchAll(re)) {
       const [a, ua, b, ub] = [m[1], m[2], m[3], m[4]];
       const u = ub ?? ua;
-      // Première forme : les deux grandeurs doivent porter la même unité, sinon la phrase compare autre chose.
-      if (re === patterns[0] && !(ua && ub)) continue;
+      // Hors « respectively » : les deux grandeurs doivent porter la même unité, sinon la phrase compare autre chose.
+      if (re !== patterns[1] && !(ua && ub)) continue;
       if (!u || (ua && ub && ua.toLowerCase().replace(/s$/, "") !== ub.toLowerCase().replace(/s$/, ""))) continue;
-      const start = Math.max(text.lastIndexOf(". ", m.index), text.lastIndexOf("; ", m.index)) + 1;
-      const after = text.slice(m.index + m[0].length).search(/[.;](?:\s|$)/);
-      const quote = text.slice(start, after < 0 ? undefined : m.index + m[0].length + after + 1).trim();
+      // Phrase entière, sans l'étiquette de section qui la précède.
+      const start = Math.max(text.lastIndexOf(". ", m.index), text.lastIndexOf("\n", m.index)) + 1;
+      const after = text.slice(m.index + m[0].length).search(/\.(?:\s|$)/);
+      const quote = text.slice(start, after < 0 ? undefined : m.index + m[0].length + after + 1).trim().replace(/^[A-Z][A-Z &/,-]{3,40}: /, "");
       const values = [Number(a.replace("−", "-")), Number(b.replace("−", "-"))];
       if (out.some((o) => o.quote === quote && o.values.join() === values.join())) continue;
       out.push({ values, unit: u.toLowerCase(), quote });

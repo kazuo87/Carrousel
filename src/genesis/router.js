@@ -73,7 +73,7 @@ export function createGenesisRouter(g) {
       const p = g.archive.publication(id);
       if (!p) return missing;
       const { record, ...row } = p;
-      return ok({ ...row, abstract: record.abstract, abstractSections: record.abstractSections, authors: record.authors, publicationTypes: record.publicationTypes, meshTerms: record.meshTerms, url: record.url, dossier: g.kv(`dossier:${id}`), decisions: g.db.all("SELECT kind, outcome, score, reasons, at, topic_id topicId FROM decisions WHERE subject = ? ORDER BY id DESC LIMIT 20", id).map((d) => ({ ...d, reasons: JSON.parse(d.reasons) })) });
+      return ok({ ...row, abstract: record.abstract, abstractSections: record.abstractSections, authors: record.authors, publicationTypes: record.publicationTypes, meshTerms: record.meshTerms, url: record.url, article: g.db.get("SELECT id, status FROM articles WHERE pmid = ?", id) ?? null, dossier: g.kv(`dossier:${id}`), decisions: g.db.all("SELECT kind, outcome, score, reasons, at, topic_id topicId FROM decisions WHERE subject = ? ORDER BY id DESC LIMIT 20", id).map((d) => ({ ...d, reasons: JSON.parse(d.reasons) })) });
     },
     "POST /api/publications/:id/commission": (_q, { id }, body) => outcome(g.commission(id, body?.topicId)),
 

@@ -116,7 +116,7 @@ export class Genesis {
       actAs: (agentId) => { acting = agentId; engine.log(mission.id, "agent", { agentId }); },
       use: async (tool, ...args) => {
         if (!registry.allows(acting, tool)) throw new PermanentError(`outil refusé à ${acting} : ${tool}`);
-        engine.log(mission.id, "outil", { tool });
+        engine.log(mission.id, "tool", { tool });
         return this.tool(tool, args, { mission, signal });
       },
       topic: () => {

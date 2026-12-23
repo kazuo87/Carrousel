@@ -1,0 +1,21 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Prototype B : Carte marine</title>
+<style>
+@font-face{font-family:Instrument;src:url(police-instrument.woff2);font-weight:400 700;font-stretch:75% 100%}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:#c3e2ea;color:#12262f;font:15px/1.5 Instrument,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%}aside{position:fixed;left:36px;top:32px;bottom:32px;width:290px;background:#fbfaf3;padding:28px;display:flex;flex-direction:column;border:1.5px solid #12262f}
+h1{margin:0;font-size:40px;line-height:1;font-weight:600;letter-spacing:-.02em}aside b{font-size:30px;font-weight:600;display:block;line-height:1.1;margin-top:20px}p{margin:.8em 0}footer{margin-top:auto;font-size:13px}
+button{position:absolute;transform:translate(-50%,-50%);border:0;background:none;color:inherit;font:600 17px/1.15 Instrument;font-stretch:85%;text-align:center}button span{display:block;font-weight:400;font-size:13px}
+</style><canvas id="c"></canvas><aside><h1>Genesis</h1><p>Le relief de chaque île est le nombre de missions accomplies. Une courbe vaut deux missions.</p><div id="k"></div><footer>Les routes sont les échanges enregistrés entre civilisations.</footer></aside><main></main>
+<script src="etat.js"></script><script>
+const { civs, missions, counts, quota } = ETAT, cv = document.querySelector("canvas"), g = cv.getContext("2d"), W = innerWidth, H = innerHeight, D = devicePixelRatio; cv.width = W * D; cv.height = H * D; g.scale(D, D);
+const cx = W * .61, cy = H * .5, T = {}; const o = civs.filter((c) => c.id !== "council"); o.forEach((c, i) => { const a = -Math.PI / 2 + i / o.length * 6.283; T[c.id] = { x: cx + Math.cos(a) * W * .27, y: cy + Math.sin(a) * H * .35 }; }); T.council = { x: cx, y: cy };
+const noise = (a, s) => Math.sin(a * 2 + s) * .13 + Math.sin(a * 3 - s * 2) * .1 + Math.sin(a * 5 + s * 3) * .06 + Math.sin(a * 9 - s) * .025;
+const path = (t, r, s) => { g.beginPath(); for (let i = 0; i <= 120; i++) { const a = i / 120 * 6.2832, q = r * (1 + noise(a, s)); g[i ? "lineTo" : "moveTo"](t.x + Math.cos(a) * q * 1.12, t.y + Math.sin(a) * q); } g.closePath(); };
+g.fillStyle = "#c3e2ea"; g.fillRect(0, 0, W, H);
+civs.forEach((c, i) => { for (let k = 3; k > 0; k--) { path(T[c.id], 60 + c.stats.completed * 1.2 + k * 17, i + 1); g.fillStyle = ["#dff0f2", "#d3eaee", "#cbe6ec"][k - 1]; g.fill(); g.strokeStyle = "#6fa9b9"; g.lineWidth = .7; g.stroke(); } });
+const pairs = {}; missions.forEach((m, i) => { const p = missions[i - 1]; if (p?.cycle === m.cycle && p.civ !== m.civ) { const k = [p.civ, m.civ].sort().join(); pairs[k] = (pairs[k] || 0) + 1; } });
+g.strokeStyle = "#c01f77"; for (const [k, n] of Object.entries(pairs)) { const [a, b] = k.split(",").map((x) => T[x]); g.lineWidth = .8 + n / 14; g.setLineDash([9, 6]); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); } g.setLineDash([]);
+civs.forEach((c, i) => { const R = 60 + c.stats.completed * 1.2, n = Math.max(3, Math.round(c.stats.completed / 2 / 3)); for (let k = 0; k < n; k++) { path(T[c.id], R * (1 - k / n * .86), i + 1); g.fillStyle = `color-mix(in oklab, #f6f0d2, #d99a55 ${k / n * 70}%)`; g.fill(); g.strokeStyle = k ? "#a8551b" : "#12262f"; g.lineWidth = k % 5 ? .7 : 1.5; g.stroke(); }
+  const b = document.createElement("button"); b.innerHTML = `${c.name[0] + c.name.slice(1).toLowerCase()}<span>${c.stats.completed} missions</span>`; b.style.left = T[c.id].x + "px"; b.style.top = T[c.id].y + R + 26 + "px"; document.querySelector("main").append(b); });
+k.innerHTML = [[quota, "articles publiés aujourd'hui"], [counts.publications, "publications lues"], [counts.relations, "relations sourcées"]].map(([n, l]) => `<b>${n}</b>${l}`).join("");
+</script></html>

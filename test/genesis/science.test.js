@@ -135,3 +135,13 @@ test("classement : un quasi-doublon de l'archive est refusé", () => {
   const r = rankRecord({ ...known, pmid: "9" }, topic("biosimilaires"), { now: NOW, similarity });
   assert.equal(r.exclusion, "duplicate");
 });
+
+test("comparaison entre deux groupes nommés : reconnue, et pas quand le second groupe manque", async () => {
+  const { findComparisons } = await import("../../src/genesis/science/study.js");
+  const text = "The primary endpoint occurred in 14.2% of patients in the finerenone group and 19.8% in the placebo group (hazard ratio 0.70; 95% CI, 0.57 to 0.86).";
+  const [c] = findComparisons(text);
+  assert.deepEqual([c.values, c.unit], [[14.2, 19.8], "%"]);
+  assert.equal(c.quote, text);
+  assert.deepEqual(findComparisons("Fever occurred in 12% of the treated group and 30% of samples were frozen."), []);
+  assert.deepEqual(findComparisons("In the group, 12% improved and 4 weeks later the placebo group stopped."), []);
+});

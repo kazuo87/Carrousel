@@ -33,7 +33,16 @@ jobs:
         run: |
           Expand-Archive dist/release/CARROUSEL_GENESIS_Portable.zip -DestinationPath "$env:RUNNER_TEMP/Portable"
           $env:GENESIS_EXE = (Get-ChildItem "$env:RUNNER_TEMP/Portable" -Recurse -Filter CARROUSEL_GENESIS.exe)[0].FullName
-          node test/e2e/smoke.js dist/smoke-portable --clean-path
+          node test/e2e/genesis.js dist/recette-portable --clean-path
+
+      # Vraies sources scientifiques : quelques requêtes, sans clé ni adresse. Le réseau du serveur d'essai n'étant pas
+      # garanti, un échec est rapporté sans bloquer la compilation.
+      - name: Essai limité sur les vraies sources
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $env:GENESIS_EXE = (Get-ChildItem "$env:RUNNER_TEMP/Portable" -Recurse -Filter CARROUSEL_GENESIS.exe)[0].FullName
+          node test/e2e/genesis.js dist/recette-reelle --live
 
       - name: Installation silencieuse, lancement, désinstallation
         shell: pwsh
@@ -46,7 +55,9 @@ jobs:
           path: |
             dist/smoke-*/*.png
             dist/smoke-*/rapport.json
-            dist/smoke-*/*/journal.log
+            dist/recette-*/*.png
+            dist/recette-*/rapport.json
+            dist/*/*/journal.log
       - uses: actions/upload-artifact@v4
         with:
           name: CARROUSEL_GENESIS

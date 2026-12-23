@@ -104,7 +104,7 @@ export const MISSION_TYPES = [
       const accepted = ctx.stash.ranked.filter((r) => r.accepted);
       return { accepted: accepted.slice(0, 8).map((r) => ({ pmid: r.record.pmid, total: r.total })), acceptedCount: accepted.length, rejected: Object.fromEntries(Map.groupBy(ctx.stash.ranked.filter((r) => !r.accepted), (r) => r.exclusion).entries().map(([k, v]) => [k, v.length])), fromPool: pool.length };
     },
-    validate: [{ name: "notes entre 0 et 1", check: (_r, ctx) => ctx.stash.ranked.every((x) => x.total >= 0 && x.total <= 1) }],
+    validate: [{ name: "scores-in-range", check: (_r, ctx) => ctx.stash.ranked.every((x) => x.total >= 0 && x.total <= 1) }],
     commit(ctx) {
       for (const r of ctx.stash.ranked) {
         const { record, ...detail } = r;
@@ -240,7 +240,7 @@ export const MISSION_TYPES = [
       const { data, model } = await ctx.use("ai.generate", { purpose: "canonical", model: ctx.settings.get("modelCanonical"), system: CANONICAL_SYSTEM, prompt: recordBlock(record), schema: CANONICAL_SCHEMA, maxTokens: 8_000, effort: "low" });
       return { mode: "ai", model, canonical: { ...data, claims: (data.claims ?? []).filter((c) => c?.statement && c?.quote).slice(0, 16).map((c) => ({ ...c, kind: CLAIM_KINDS.includes(c.kind) ? c.kind : "result" })) } };
     },
-    validate: [{ name: "au moins trois affirmations", check: (r) => r.canonical.claims.length >= 3 || r.mode === "bot" }],
+    validate: [{ name: "three-claims", check: (r) => r.canonical.claims.length >= 3 || r.mode === "bot" }],
     next: (ctx) => [{ type: "veritas.claims", inputs: studyInputs(ctx, { from: ctx.mission.id }) }],
     onRejected: (ctx) => ctx.create({ type: "scriptoria.canonical", inputs: studyInputs(ctx, { mode: "bot" }) }),
     onFailed: (ctx) => (ctx.inputs.mode === "bot" ? [] : [{ type: "scriptoria.canonical", inputs: studyInputs(ctx, { mode: "bot" }) }]),
@@ -277,7 +277,7 @@ export const MISSION_TYPES = [
       if (!content) throw new Error("une version linguistique est incomplète");
       return { mode: "ai", generator: `claude:${model}`, bodyLanguage: null, content, imagePrompt: canonical.image_prompt };
     },
-    validate: [{ name: "toutes les langues présentes", check: (r, ctx) => ctx.settings.get("languages").every((l) => r.content[l]?.title) }],
+    validate: [{ name: "all-languages", check: (r, ctx) => ctx.settings.get("languages").every((l) => r.content[l]?.title) }],
     next: (ctx) => [{ type: "veritas.verify", inputs: studyInputs(ctx, { from: ctx.inputs.from, draft: ctx.mission.id, revised: Boolean(ctx.inputs.revision) }) }],
     onFailed: (ctx) => (ctx.inputs.mode === "bot" ? [] : [{ type: "scriptoria.write", inputs: { ...ctx.inputs, mode: "bot", revision: undefined } }]),
   },
@@ -326,7 +326,7 @@ export const MISSION_TYPES = [
       const image = await ctx.use(external ? "image.generate" : "image.engrave", { id: `pmid-${ctx.inputs.pmid}`, record: ctx.record(), topic: ctx.topic(), article: { imagePrompt: draft.imagePrompt, imageAlt: main.imageAlt } });
       return { image: { ...image, nature: "conceptual" }, alts: Object.fromEntries(Object.entries(draft.content).map(([l, c]) => [l, c.imageAlt])) };
     },
-    validate: [{ name: "illustration étiquetée comme conceptuelle", check: (r) => r.image.nature === "conceptual" && Boolean(r.image.file) }],
+    validate: [{ name: "image-labelled", check: (r) => r.image.nature === "conceptual" && Boolean(r.image.file) }],
     next: (ctx) => [{ type: "council.publish", inputs: { ...ctx.inputs, illustration: ctx.mission.id }, dedupeKey: `publish:${ctx.inputs.pmid}` }],
   },
   {
@@ -344,7 +344,7 @@ export const MISSION_TYPES = [
       ctx.stash.article = assemble(ctx, { verdict, issues, stats: verification.stats });
       return { articleId: `pmid-${pmid}`, status, verdict, issues: issues.length };
     },
-    validate: [{ name: "source identifiable", check: (_r, ctx) => Boolean(ctx.stash.article.source.pmid && ctx.stash.article.source.url) }],
+    validate: [{ name: "source-identified", check: (_r, ctx) => Boolean(ctx.stash.article.source.pmid && ctx.stash.article.source.url) }],
     commit(ctx, r) {
       const cap = ctx.settings.get("maxPerTopicPerDay");
       if (r.status === "published" && cap > 0 && ctx.archive.publishedToday(ctx.inputs.topicId) >= cap) throw new PauseSignal("quota", "quota du jour atteint pour ce sujet");

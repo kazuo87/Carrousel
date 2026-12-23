@@ -1,0 +1,16 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Prototype C : Partition</title>
+<style>
+@font-face{font-family:Instrument;src:url(police-instrument.woff2);font-weight:400 700;font-stretch:75% 100%}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:#f2f3f1;color:#141414;font:15px/1.5 Instrument,sans-serif;overflow:hidden}
+header{padding:30px 40px 0;display:flex;align-items:end;gap:60px}h1{margin:0;font-size:46px;line-height:1;font-weight:500;letter-spacing:-.02em}header b{font-size:30px;font-weight:500;line-height:1;margin-right:8px}canvas{display:block;width:100%;height:calc(100% - 100px)}
+</style><header><h1>Genesis</h1><div id="k"></div></header><canvas></canvas>
+<script src="etat.js"></script><script>
+const { civs, missions, counts, quota } = ETAT, cv = document.querySelector("canvas"), g = cv.getContext("2d"), D = devicePixelRatio, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * D; cv.height = H * D; g.scale(D, D);
+k.innerHTML = [[quota, "articles aujourd'hui"], [counts.publications, "publications lues"], [counts.relations, "relations"]].map(([n, l]) => `<b>${n}</b>${l}`).join(" &nbsp; &nbsp; ");
+const t0 = Date.parse(missions[0].at), t1 = Date.parse(missions.at(-1).at) + 6e5, L = 210, rh = (H - 60) / civs.length, x = (t) => L + (t - t0) / (t1 - t0) * (W - L - 40), y = (id) => 30 + rh * (civs.findIndex((c) => c.id === id) + .5);
+for (const c of civs) { const yy = y(c.id); g.strokeStyle = "#c9ccc7"; for (let k = -2; k <= 2; k++) { g.lineWidth = .8; g.beginPath(); g.moveTo(L - 20, yy + k * rh * .13); g.lineTo(W - 30, yy + k * rh * .13); g.stroke(); } g.fillStyle = "#141414"; g.font = "600 17px Instrument"; g.fillText(c.name[0] + c.name.slice(1).toLowerCase(), 40, yy - 2); g.font = "13px Instrument"; g.fillStyle = "#565a55"; g.fillText(c.stats.completed + " missions", 40, yy + 17); }
+const cyc = {}; missions.forEach((m) => (cyc[m.cycle] ??= []).push(m)); const pos = {}, seen = {};
+for (const ms of Object.values(cyc)) ms.forEach((m, i) => { pos[m.id] = [x(Date.parse(m.at)) + i * 3.6, y(m.civ) + ((i * 2) % 5 - 2) * rh * .13]; });
+for (const ms of Object.values(cyc)) { g.strokeStyle = "#e4572e"; g.lineWidth = 1.2; g.beginPath(); ms.forEach((m, i) => g[i ? "lineTo" : "moveTo"](...pos[m.id])); g.stroke(); }
+for (const m of missions) { const c = civs.find((c) => c.id === m.civ), [a, b] = pos[m.id]; g.fillStyle = m.state === "COMPLETED" ? "#141414" : "#e4572e"; g.beginPath(); g.ellipse(a, b, 6.4, 4.7, -.35, 0, 7); g.fill(); }
+</script></html>

@@ -70,7 +70,7 @@ export class MissionEngine {
         json.text((def.validate ?? []).map((v) => v.name)), budgetUsd ?? def.budgetUsd ?? 0, def.deadlineMs ?? 60_000, priority ?? def.priority ?? 5, def.maxAttempts ?? 3,
         dedupeKey, notBefore, at, at,
       );
-      this.log(id, "créée", parent ? { parent: parent.id } : {});
+      this.log(id, "created", parent ? { parent: parent.id } : {});
       this.bus.emit("mission.created", { civilizationId: parent?.civilizationId ?? civilization, targetId: civilization, missionId: id, payload: { type, topicId: inputs.topicId ?? null } });
       this.wake();
       return { id, created: true };
@@ -102,7 +102,7 @@ export class MissionEngine {
     return this.db.tx(() => {
       const orphans = this.db.all("SELECT id, state, attempts, max_attempts FROM missions WHERE state IN ('RUNNING','VALIDATING')");
       for (const m of orphans) {
-        this.db.run("UPDATE mission_attempts SET finished_at = ?, outcome = 'interrompue' WHERE mission_id = ? AND finished_at IS NULL", this.now().toISOString(), m.id);
+        this.db.run("UPDATE mission_attempts SET finished_at = ?, outcome = 'interrupted' WHERE mission_id = ? AND finished_at IS NULL", this.now().toISOString(), m.id);
         if (m.attempts >= m.max_attempts) this.transition(m.id, "FAILED", { reason: "interrupted" });
         else this.transition(m.id, "RETRYING", { reason: "interrupted", fields: { not_before: null } });
       }
@@ -174,13 +174,13 @@ export class MissionEngine {
         const failed = (type.validate ?? []).filter((v) => !v.check(result, ctx)).map((v) => v.name);
         if (failed.length) {
           this.transition(mission.id, "REJECTED", { reason: failed.join(", "), fields: { result: json.text(result) } });
-          finish("rejetée", failed.join(", "));
+          finish("rejected", failed.join(", "));
           type.onRejected?.(ctx, result, failed);
           return;
         }
         type.commit?.(ctx, result);
         this.transition(mission.id, "COMPLETED", { fields: { result: json.text(result), error: null, agent_id: ctx.agentId ?? mission.agentId } });
-        finish("réussie");
+        finish("success");
         for (const next of type.next?.(ctx, result) ?? []) if (next) this.create({ cycleId: mission.cycleId, parent: mission, ...next });
       });
     } catch (err) {
@@ -194,11 +194,11 @@ export class MissionEngine {
     const intent = slot.controller.signal.aborted ? slot.controller.signal.reason : null;
     const message = publicErrorMessage(deadline.aborted && !intent ? `délai dépassé (${Math.round(mission.deadlineMs / 1000)} s)` : err?.message ?? String(err), 400);
     this.db.tx(() => {
-      if (intent === "cancelled") { finish("annulée"); return this.transition(mission.id, "CANCELLED", { reason: "user" }); }
-      if (intent === "paused") { finish("suspendue"); return this.transition(mission.id, "PAUSED", { reason: "user", fields: { attempts: mission.attempts - 1 } }) && this.dropAttempt(mission); }
-      if (intent === "shutdown") { finish("reportée"); this.transition(mission.id, "QUEUED", { reason: "shutdown", fields: { attempts: mission.attempts - 1, lease_until: null } }); return this.dropAttempt(mission); }
+      if (intent === "cancelled") { finish("cancelled"); return this.transition(mission.id, "CANCELLED", { reason: "user" }); }
+      if (intent === "paused") { finish("paused"); return this.transition(mission.id, "PAUSED", { reason: "user", fields: { attempts: mission.attempts - 1 } }) && this.dropAttempt(mission); }
+      if (intent === "shutdown") { finish("postponed"); this.transition(mission.id, "QUEUED", { reason: "shutdown", fields: { attempts: mission.attempts - 1, lease_until: null } }); return this.dropAttempt(mission); }
       if (err instanceof BudgetError) {
-        finish("suspendue", message);
+        finish("paused", message);
         // Plafond de la mission elle-même : attendre ne changera rien.
         if (err.scope === "mission") return this.end(mission, type, message);
         this.transition(mission.id, "PAUSED", { reason: "budget", fields: { attempts: mission.attempts - 1, error: message, not_before: this.nextBudgetWindow(err.scope) } });
@@ -206,11 +206,11 @@ export class MissionEngine {
         return this.dropAttempt(mission);
       }
       if (err instanceof PauseSignal) {
-        finish("suspendue", message);
+        finish("paused", message);
         this.transition(mission.id, "PAUSED", { reason: err.reason, fields: { attempts: mission.attempts - 1, error: message } });
         return this.dropAttempt(mission);
       }
-      finish("échouée", message);
+      finish("failed", message);
       if (err instanceof PermanentError || mission.attempts >= mission.maxAttempts) return this.end(mission, type, message);
       const delay = err?.retryAfterMs ?? BACKOFF_S[Math.min(mission.attempts - 1, BACKOFF_S.length - 1)] * 1000 * (type?.backoff ?? 1);
       this.transition(mission.id, "RETRYING", { reason: "error", fields: { error: message, lease_until: null, not_before: new Date(this.now().getTime() + delay).toISOString() } });
@@ -241,7 +241,7 @@ export class MissionEngine {
     const slot = this.running.get(id);
     if (slot) {
       this.db.run("UPDATE missions SET cancel_requested = 1 WHERE id = ?", id);
-      this.log(id, "annulation demandée");
+      this.log(id, "cancel-requested");
       slot.controller.abort("cancelled");
     } else this.transition(id, "CANCELLED", { reason: "user" });
     return { ok: true };
