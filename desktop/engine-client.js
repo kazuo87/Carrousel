@@ -77,15 +77,24 @@ export class EngineClient extends EventEmitter {
   }
 
   request(method, pathname, query = "", body = undefined) {
+    return this.post({ type: "request", method, pathname, query, body }, REQUEST_TIMEOUT_MS);
+  }
+
+  /** Commande réservée au processus principal (import, sauvegarde) : aucune route ne l'expose à l'interface. */
+  async command(name, args) {
+    return (await this.post({ type: "command", name, args }, 10 * 60_000)).body;
+  }
+
+  post(message, timeoutMs) {
     if (!this.child || this.state !== "running") return Promise.resolve({ status: 503, body: { error: "moteur indisponible" } });
     const id = this.nextId++;
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         resolve({ status: 504, body: { error: "délai dépassé" } });
-      }, REQUEST_TIMEOUT_MS);
+      }, timeoutMs);
       this.pending.set(id, { resolve, timer });
-      this.child.postMessage({ type: "request", id, method, pathname, query, body });
+      this.child.postMessage({ ...message, id });
     });
   }
 

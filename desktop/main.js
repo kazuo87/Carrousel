@@ -2,7 +2,7 @@
  * Processus principal de CARROUSEL GENESIS : fenêtre, zone de notification, coffre des clés, protocole local
  * genesis:// et relais validé vers le moteur. Aucune logique scientifique ici, aucun port réseau ouvert.
  */
-import { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, powerMonitor, protocol, safeStorage, session, shell, utilityProcess } from "electron";
+import { app, BrowserWindow, dialog, Menu, Tray, ipcMain, nativeImage, powerMonitor, protocol, safeStorage, session, shell, utilityProcess } from "electron";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
@@ -19,7 +19,7 @@ const ORIGIN = "genesis://app";
 const PRODUCT = "CARROUSEL GENESIS";
 const EXTERNAL_HOSTS = new Set([
   "pubmed.ncbi.nlm.nih.gov", "pmc.ncbi.nlm.nih.gov", "www.ncbi.nlm.nih.gov", "pubchem.ncbi.nlm.nih.gov", "doi.org",
-  "clinicaltrials.gov", "europepmc.org", "www.uniprot.org", "www.rcsb.org", "console.anthropic.com", "platform.claude.com",
+  "clinicaltrials.gov", "europepmc.org", "www.crossref.org", "open.fda.gov", "www.uniprot.org", "www.rcsb.org", "console.anthropic.com", "platform.claude.com",
 ]);
 const CSP = [
   "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self' data: blob:", "font-src 'self'",
@@ -156,6 +156,16 @@ function registerIpc() {
     return { ok: true, preferences: prefs };
   });
   handle("genesis:open-data-folder", async () => ({ ok: (await shell.openPath(location.dir)) === "" }));
+  // Les chemins viennent de la boîte de dialogue du système, jamais de l'interface.
+  handle("genesis:import-folder", async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, { properties: ["openDirectory"] });
+    return canceled ? { ok: false, error: "cancelled" } : engine.command("import", { dir: filePaths[0] });
+  });
+  handle("genesis:backup", async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    const { canceled, filePath } = await dialog.showSaveDialog(window, { defaultPath: `carrousel-genesis-${day}.db`, filters: [{ name: "SQLite", extensions: ["db"] }] });
+    return canceled || !filePath ? { ok: false, error: "cancelled" } : engine.command("backup", { file: filePath });
+  });
 }
 
 /* ------------------------------------------- Fenêtre et notification ------------------------------------------ */

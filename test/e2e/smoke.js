@@ -6,15 +6,15 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { launchApp } from "./launch.js";
-import { startMockEutils } from "../mock-eutils-server.js";
+import { startMockSources } from "./mock-sources.js";
 
 const out = path.resolve(process.argv[2] ?? "dist/smoke");
 const cleanPath = process.argv.includes("--clean-path");
 const dataDir = path.join(out, "données é عربي"); // espaces, accents et arabe dans le chemin
 fs.rmSync(dataDir, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
-const mock = await startMockEutils();
-const env = { GENESIS_ENV_PUBMED_BASE_URL: mock.url, GENESIS_ENV_INTERVAL_MINUTES: "0.05", GENESIS_UI: "classic" };
+const mock = await startMockSources();
+const env = { ...mock.env, GENESIS_ENV_INTERVAL_MINUTES: "0.05", GENESIS_UI: "classic" };
 const report = { exe: process.env.GENESIS_EXE ?? "développement", cleanPath, steps: [] };
 const step = (name, detail) => { report.steps.push({ name, detail }); console.log(`OK  ${name}${detail ? ` : ${detail}` : ""}`); };
 

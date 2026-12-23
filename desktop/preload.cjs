@@ -17,5 +17,7 @@ contextBridge.exposeInMainWorld("genesis", Object.freeze({
     setSecret: (name, value) => ipcRenderer.invoke("genesis:set-secret", { name, value }),
     setPreference: (name, value) => ipcRenderer.invoke("genesis:set-preference", { name, value }),
     openDataFolder: () => ipcRenderer.invoke("genesis:open-data-folder"),
+    importFolder: () => ipcRenderer.invoke("genesis:import-folder"),
+    backup: () => ipcRenderer.invoke("genesis:backup"),
   }),
 }));

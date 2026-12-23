@@ -101,6 +101,15 @@ export function createGenesisRouter(g) {
       tools: TOOLS,
     }),
 
+    /* Interface classique, conservée comme solution de repli. */
+    "GET /api/topics": () => ok(TOPICS.map((t) => ({ id: t.id, label: t.label.fr, labels: t.label, theme: t.theme, hue: t.hue }))),
+    "GET /api/status": () => ok({
+      now: g.now().toISOString(), intervalMinutes: g.settings.get("intervalMinutes"), language: g.settings.get("interfaceLanguage"), languages: g.settings.get("languages"),
+      articleCount: g.archive.counts().articles, seenCount: g.archive.counts().seen, quota: g.archive.quota(), scheduler: g.scheduler?.status() ?? null,
+      state: { runs: g.scheduler?.status().runs ?? 0, lastRunAt: null, lastSuccessAt: null, lastError: null, lastResult: null },
+      generators: { article: g.ai.usable ? `claude:${g.settings.get("modelWriting")}` : "extractive", image: g.settings.get("imageProvider") },
+    }),
+
     "GET /api/settings": () => ok({ settings: g.settings.all(), models: MODELS }),
     "PATCH /api/settings": (_q, _p, body) => { const r = g.settings.update(body, g.now()); return r.ok ? ok({ ...r, settings: g.settings.all() }) : { status: 422, body: r }; },
   };

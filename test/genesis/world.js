@@ -22,8 +22,11 @@ export function toXml(r) {
 
 const SUBSTANCES = ["semaglutide", "nivolumab", "dapagliflozin", "sotorasib", "adalimumab", "rituximab", "evolocumab", "inclisiran", "lecanemab", "ceftazidime", "bedaquiline", "donanemab"];
 /** Assez de notices distinctes pour dépasser les quotas : chaque sujet reçoit des variantes portant sur d'autres molécules. */
-export function manyRecords(perTopic = 12) {
+export function manyRecords(perTopic = 12, { today = null } = {}) {
   const out = new Map();
+  // Décalage des dates : le corpus est figé au 10 octobre 2026, l'application compilée vit à la date réelle.
+  const shift = today ? today.getTime() - Date.parse(loadCorpus().now) : 0;
+  const move = (d) => new Date(Date.parse(d) + shift).toISOString().slice(0, 10);
   loadCorpus().sets.forEach((set, t) => {
     const base = set.records.filter((r) => ["rct3", "cohort"].includes(r.kind));
     const drug = { pharmaceutique: "tacrolimus", peptides: "tirzepatide", "nouveaux-medicaments": "olomorasib", biosimilaires: "trastuzumab", biologiques: "teclistamab", "essais-cliniques": "finerenone", "therapie-genique-arn": "zilebesiran", antimicrobiens: "cefiderocol" }[set.topic];
@@ -32,7 +35,7 @@ export function manyRecords(perTopic = 12) {
       const name = SUBSTANCES[(i + t) % SUBSTANCES.length];
       const swap = (s) => s.replaceAll(drug, name).replaceAll(drug[0].toUpperCase() + drug.slice(1), name[0].toUpperCase() + name.slice(1)).replace("1204", String(1100 + i * 7)).replace("15230", String(15000 + i * 11));
       const extra = { label: "", text: `Substudy ${name} code ${name}${i} examined ${["renal", "hepatic", "cardiac", "pulmonary", "vascular", "neural"][i % 6]} biomarkers, ${name}-specific antibodies and ${name} exposure in region ${i + 1}.` };
-      return { ...r, pmid: String(91_000_000 + t * 1000 + i), doi: `10.5555/t${t}.${i}`, title: swap(r.title), abstractSections: [...r.abstractSections.map((s) => ({ ...s, text: swap(s.text) })), extra], keywords: r.keywords.length ? r.keywords : ["drug"] };
+      return { ...r, pmid: String(91_000_000 + t * 1000 + i), doi: `10.5555/t${t}.${i}`, pubDate: move(r.pubDate), entrezDate: move(r.entrezDate), title: swap(r.title), abstractSections: [...r.abstractSections.map((s) => ({ ...s, text: swap(s.text) })), extra], keywords: r.keywords.length ? r.keywords : ["drug"] };
     }));
   });
   return out;

@@ -27,6 +27,10 @@ port.on("message", async ({ data: m }) => {
         result = { status: 500, body: { error: "erreur interne" } };
       }
       port.postMessage({ type: "response", id: m.id, status: result?.status ?? 404, body: result?.body ?? { error: "introuvable" } });
+    } else if (m.type === "command") {
+      const run = engine?.commands?.[m.name];
+      const body = run ? await Promise.resolve().then(() => run(m.args)).catch((err) => ({ ok: false, error: err.message })) : { ok: false, error: "indisponible" };
+      port.postMessage({ type: "response", id: m.id, status: 200, body });
     } else if (m.type === "secrets") {
       await engine?.setSecrets?.(m.secrets);
     } else if (m.type === "power") {
