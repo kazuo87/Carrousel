@@ -69,7 +69,7 @@ export class PubMedClient {
       this.lastRequestAt = Date.now();
       try {
         const res = await this.fetchImpl(url, {
-          headers: { "User-Agent": `${this.tool}/1.0 (+https://github.com/kazuo87/Carrousel)` },
+          headers: { "User-Agent": `${this.tool}/1.0` },
           signal: AbortSignal.timeout(this.timeoutMs),
         });
         if (res.status === 429 || res.status >= 500) {
