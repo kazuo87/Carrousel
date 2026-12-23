@@ -13,9 +13,9 @@ export const entityId = (type, name) => `${type}:${slug(name)}`;
 
 // Segments de la DCI (OMS). Une correspondance donne une entité « proposée », jamais « vérifiée ».
 const INN =
-  /\b([a-z]{3,}(?:mab|tinib|ciclib|parib|rasib|degib|lisib|zomib|ciclovir|asvir|buvir|tegravir|navir|gliptin|gliflozin|glutide|natide|zepatide|relin|statin|sartan|prazole|xaban|gatran|cillin|floxacin|cycline|conazole|fungin|penem|oxetine|triptan|gepant|setron|lukast|dronate|siran|nersen|cept|somatropin|citinib|fenib|metinib|vastin|limus|bactam|parin|tide))\b/gi;
+  /\b(cef[a-z]{4,}|[a-z]{3,}(?:mab|tinib|ciclib|parib|rasib|degib|lisib|zomib|ciclovir|asvir|buvir|tegravir|navir|gliptin|gliflozin|glutide|natide|zepatide|relin|statin|sartan|prazole|xaban|gatran|cillin|floxacin|cycline|conazole|fungin|penem|oxetine|triptan|gepant|setron|lukast|dronate|siran|nersen|cept|somatropin|citinib|fenib|metinib|vastin|limus|bactam|parin|tide|renone|zolid|m[iy]cin|kacin|olol|dipine|glitazone|coxib|profen|platin|rubicin|taxel|citabine|relbine|blastine|cristine|trexate|fosfamide|mustine|fibrate|tropium|azepam|zolam|caine|kinra|poetin|grastim|teplase|leucel|parvovec|repvec|ersen|meran|bart|tug|mig|vaptan|orexant))\b/gi;
 const INN_STOP =
-  /^(peptide|polypeptide|oligopeptide|nucleotide|oligonucleotide|dinucleotide|glycopeptide|lipopeptide|neuropeptide|accept|concept|except|intercept|percept|precept|incept|inhibitide|heparin|carbapenem|thiopenem)$/i;
+  /^(peptide|polypeptide|oligopeptide|nucleotide|oligonucleotide|dinucleotide|glycopeptide|lipopeptide|neuropeptide|accept|concept|except|intercept|percept|precept|incept|inhibitide|heparin|carbapenem|thiopenem|aminoglucosidase|glucosidase|endoglucosidase|bromodeoxycytidine)$/i;
 const PEPTIDE =
   /(glutide|natide|zepatide|relin|reotide|teriparatide|insulin|glucagon|calcitonin|oxytocin|somatropin|ziconotide|linaclotide|bremelanotide|icatibant|octreotide|lanreotide|\btide$)/i;
 const DISEASE_QUALIFIERS = /^(drug therapy|prevention & control|mortality|epidemiology|diagnosis|therapy|complications|etiology|pathology)$/i;

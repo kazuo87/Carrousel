@@ -250,6 +250,29 @@ test("cas relevés sur de vraies notices : protocole, actes de congrès, hors ph
     { now },
   );
   assert.ok(ceramic.criteria.relevance.reasons.some((r) => r.code === "no-substance"));
+  const rct = { ...base, publicationTypes: ["Randomized Controlled Trial"] };
+  const device = rankRecord(
+    {
+      ...rct,
+      title: "Jailed balloon versus jailed wire during coronary intervention: a randomized trial",
+      abstract: `Patients were randomized to a stent technique.${filler}`,
+    },
+    topic("essais-cliniques"),
+    { now },
+  );
+  const drug = rankRecord(
+    { ...rct, title: "Neticonazole cream in tinea pedis: a randomized trial", abstract: `Patients were randomized to neticonazole.${filler}` },
+    topic("essais-cliniques"),
+    { now },
+  );
+  assert.ok(drug.total > device.total + 0.08, `${drug.total} contre ${device.total}`);
+  assert.ok(
+    rankRecord(
+      { ...base, title: "Ofloxacin residues alter resistance genes in clams", abstract: `Antibiotic resistance genes and ofloxacin.${filler}` },
+      topic("antimicrobiens"),
+      { now },
+    ).criteria.relevance.reasons.some((r) => r.code === "not-care"),
+  );
   const generic = extractEntities({
     ...base,
     title: "T",
@@ -270,4 +293,31 @@ test("cas relevés sur de vraies notices : protocole, actes de congrès, hors ph
       extractEntities({ ...base, title: "T", abstract: text }).entities.some((e) => e.label === "GLP-1R"),
       text,
     );
+});
+
+test("dénominations communes : segments de l'OMS reconnus, mots courants laissés de côté", async () => {
+  const { extractEntities } = await import("../../src/genesis/science/entities.js");
+  const names = (text) =>
+    extractEntities({ pmid: "1", title: text, abstract: "", pubDate: "" })
+      .entities.filter((e) => ["drug", "peptide"].includes(e.type))
+      .map((e) => e.label);
+  for (const n of [
+    "Cefiderocol",
+    "Finerenone",
+    "Linezolid",
+    "Vancomycin",
+    "Oxaliplatin",
+    "Paclitaxel",
+    "Gemcitabine",
+    "Tisagenlecleucel",
+    "Valoctocogene roxaparvovec",
+    "Elasomeran",
+    "Tofersen",
+    "Bupivacaine",
+    "Metoprolol",
+    "Dapagliflozin",
+  ])
+    assert.equal(names(`${n} in adults`).length, 1, n);
+  for (const w of ["cholesterol", "in April 2026", "carbapenem", "Stuttgart", "alpha-glucosidase", "concept", "peptide", "platelets"])
+    assert.deepEqual(names(`Study of ${w} levels`), [], w);
 });

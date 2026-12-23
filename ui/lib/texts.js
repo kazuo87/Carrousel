@@ -112,6 +112,7 @@ export const TEXTS = {
   "reason.keywords-index": ["indexée sous : {terms}", "indexed under: {terms}", "مفهرسة تحت: {terms}"],
   "reason.keywords-abstract": ["mots du sujet dans le résumé seulement : {terms}", "topic words in the abstract only: {terms}", "كلمات الموضوع في الملخص فقط: {terms}"],
   "reason.no-substance": ["aucun médicament ni cible nommés", "no drug or target named", "لم يُذكر أي دواء أو هدف"],
+  "reason.not-care": ["porte sur l'environnement ou l'élevage, pas sur le soin", "about the environment or farming, not care", "تتناول البيئة أو تربية الحيوان لا الرعاية"],
   "reason.study-type": ["{type}", "{type}", "{type}"],
   "reason.recent": ["indexée il y a {when}", "indexed {when} ago", "فُهرست منذ {when}"],
   "reason.today": ["indexée aujourd'hui", "indexed today", "فُهرست اليوم"],

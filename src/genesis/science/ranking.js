@@ -40,11 +40,19 @@ function termCount(text, keyword) {
 // Un sujet pharmaceutique suppose un produit ou son usage : « nanoparticle » dans une céramique dentaire n'en est pas un.
 const PHARMA =
   /\b(drugs?|pharmac\w+|biopharm\w+|dos(?:e|es|ing|age)|formulations?|(?:drug|gene|rna|targeted) delivery|inhibitors?|(?:ant)?agonists?|antibod(?:y|ies)|antibiotics?|antimicrobials?|antifungals?|antivirals?|vaccines?|peptides?|therapeutics?|mrna|sirna|antisense|gene therapy|car-?t|biosimilars?|biologics?|chemotherapy|immunotherapy|insulins?|placebo)\b/gi;
-/** Part de la pertinence conservée : pleine si une substance ou une cible est nommée, réduite sinon. */
+// Résidus dans l'environnement, élevage, cultures : un antibiotique y est nommé, mais il ne s'agit pas de soin.
+const NOT_CARE =
+  /\b(marine|aquatic|aquaculture|seawater|wastewater|sewage|sludge|sediments?|soils?|rivers?|groundwater|ecotox\w*|microplastics?|livestock|poultry|broilers?|chickens?|pigs?|piglets?|swine|cattle|cows?|dairy|fish|shrimps?|clams?|mussels?|crops?|rice|wheat|maize|plant (?:growth|pathogens?)|food packaging)\b/i;
+/**
+ * Part de la pertinence conservée. Le carrousel parle de produits de santé : un essai de chirurgie bien conduit y a
+ * moins sa place qu'un essai de médicament.
+ */
 function pharmaceutical(record) {
-  if (extractEntities(record).entities.some((e) => ["drug", "peptide", "target"].includes(e.type))) return 1;
-  if ((record.title.match(PHARMA) ?? []).length) return 0.9;
-  return (record.abstract.match(PHARMA) ?? []).length >= 3 ? 0.7 : 0.4;
+  if (NOT_CARE.test(record.title)) return { share: 0.35, code: "not-care" };
+  const found = extractEntities(record).entities;
+  if (found.some((e) => ["drug", "peptide"].includes(e.type))) return { share: 1 };
+  if ((record.title.match(PHARMA) ?? []).length || found.some((e) => e.type === "target")) return { share: 0.9 };
+  return { share: (record.abstract.match(PHARMA) ?? []).length >= 3 ? 0.4 : 0.2, code: "no-substance" };
 }
 
 function relevance(record, topic) {
@@ -60,8 +68,8 @@ function relevance(record, topic) {
   if (!inTitle.length && !inIndex.length && inAbstract.length) reasons.push({ code: "keywords-abstract", terms: inAbstract.slice(0, 4) });
   // Densité : un terme isolé dans un long résumé ne fait pas un article sur le sujet.
   const occurrences = topic.keywords.reduce((n, k) => n + Math.min(termCount(abstract, k), 3), 0);
-  const share = pharmaceutical(record);
-  if (share < 0.9) reasons.push({ code: "no-substance" });
+  const { share, code } = pharmaceutical(record);
+  if (code) reasons.push({ code });
   return {
     score: clamp(share * (0.4 * Math.min(1, inTitle.length / 2) + 0.3 * Math.min(1, inIndex.length / 2) + 0.3 * Math.min(1, occurrences / 6))),
     reasons,
