@@ -15,6 +15,8 @@ export const STUDY_TYPES = {
   vitro: { class: "preclinical", level: 1 },
   silico: { class: "preclinical", level: 1 },
   review: { class: "synthesis", level: 2 },
+  /** Protocole publié avant l'essai : rien n'a encore été observé. */
+  protocol: { class: "other", level: 1 },
   other: { class: "other", level: 1 },
 };
 
@@ -30,6 +32,13 @@ export function classifyStudy(record) {
     return { type, ...STUDY_TYPES[type], basis };
   };
 
+  if (has(types, /protocol/i)) return pick("protocol", "pubtype");
+  if (
+    /\b(?:study|trial|review) protocol\b|\bprotocol (?:for|of) an?\b|\bstatistical analysis plan\b|\brationale and (?:study )?design\b/i.test(
+      record.title ?? "",
+    )
+  )
+    return pick("protocol", "title");
   if (has(types, /^meta-analysis$/i)) return pick("meta", "pubtype");
   if (has(types, /systematic review/i)) return pick("systematic", "pubtype");
   if (has(types, /randomized controlled trial|equivalence trial|pragmatic clinical trial/i)) return pick("rct", "pubtype");

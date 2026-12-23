@@ -21,10 +21,10 @@ const PEPTIDE =
 const DISEASE_QUALIFIERS = /^(drug therapy|prevention & control|mortality|epidemiology|diagnosis|therapy|complications|etiology|pathology)$/i;
 const DRUG_QUALIFIERS = /^(therapeutic use|administration & dosage|pharmacology|adverse effects|pharmacokinetics|chemistry|chemical synthesis)$/i;
 const GENERIC =
-  /^(humans?|animals?|mice|rats?|male|female|adult|aged|middle aged|child|adolescent|treatment outcome|double-blind method|proteins?|peptides?|antibodies, monoclonal(, humanized)?|water|placebos?|biomarkers?|antineoplastic agents.*|anti-.* agents|.* inhibitors|.* agonists|.* antagonists|.* agents|biosimilar pharmaceuticals|recombinant .*|ligands|solvents|excipients)$/i;
+  /^(humans?|animals?|mice|rats?|male|female|adult|aged|middle aged|child|adolescent|treatment outcome|double-blind method|proteins?|peptides?|antibodies, monoclonal(, humanized)?|water|placebos?|biomarkers?|antineoplastic agents.*|anti-.* agents|.* inhibitors|.* agonists|.* antagonists|.* agents|biosimilar pharmaceuticals|pharmaceutical preparations|pharmaceuticals|.*combined chemotherapy protocols|.*drug therapy, combination|drug combinations|.*drugs?|vaccines|dosage forms|nanoparticles|liposomes|polymers|biological products|recombinant .*|ligands|solvents|excipients)$/i;
 
 const TARGETS = [
-  ["GLP-1R", /\bGLP-?1(?:\s*(?:receptor|R)\b|RA?s?\b)/i, "GLP1R"],
+  ["GLP-1R", /\b(?:GLP-?1|glucagon-like peptide[- ]1)\s*(?:receptors?|RAs?|R)\b/i, "GLP1R"],
   ["GIPR", /\bGIP(?:\s*receptor|R)\b/i, "GIPR"],
   ["PD-1", /\bPD-1\b/i, "PDCD1"],
   ["PD-L1", /\bPD-L1\b/i, "CD274"],

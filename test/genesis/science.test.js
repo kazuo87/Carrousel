@@ -198,3 +198,76 @@ test("comparaison entre deux groupes nommés : reconnue, et pas quand le second 
   assert.deepEqual(findComparisons("Fever occurred in 12% of the treated group and 30% of samples were frozen."), []);
   assert.deepEqual(findComparisons("In the group, 12% improved and 4 weeks later the placebo group stopped."), []);
 });
+
+test("cas relevés sur de vraies notices : protocole, actes de congrès, hors pharmacie, termes génériques", async () => {
+  const { rankRecord } = await import("../../src/genesis/science/ranking.js");
+  const { extractEntities } = await import("../../src/genesis/science/entities.js");
+  const { classifyStudy } = await import("../../src/genesis/science/study.js");
+  const { TOPICS } = await import("../../src/topics.js");
+  const base = {
+    pmid: "1",
+    language: "eng",
+    entrezDate: "2026-12-20",
+    publicationTypes: ["Journal Article"],
+    meshTerms: [],
+    meshHeadings: [],
+    chemicals: [],
+    dataBanks: [],
+    keywords: [],
+    abstractSections: [],
+  };
+  const filler = " The groups were compared with standard statistics and the measurements were repeated under the same conditions.".repeat(5);
+  const protocol = {
+    ...base,
+    title: "Concurrent chemoradiotherapy in breast cancer (CONCERT): Study Protocol for a Phase III Trial",
+    publicationTypes: ["Clinical Trial Protocol"],
+    abstract: `We will randomize 1000 patients.${filler}`,
+  };
+  assert.equal(classifyStudy(protocol).type, "protocol");
+  const now = Date.parse("2026-12-23");
+  const topic = (id) => TOPICS.find((t) => t.id === id);
+  assert.equal(rankRecord(protocol, topic("nouveaux-medicaments"), { now }).exclusion, "protocol");
+  assert.equal(
+    rankRecord(
+      {
+        ...base,
+        title: "Proceedings of the 2025 Viral Clearance Symposium",
+        publicationTypes: ["Conference Proceedings"],
+        abstract: `Cell and gene therapy.${filler}`,
+      },
+      topic("therapie-genique-arn"),
+      { now },
+    ).exclusion,
+    "not-a-study",
+  );
+  const ceramic = rankRecord(
+    {
+      ...base,
+      title: "Effects of nanoparticle reinforcement on dental ceramics",
+      abstract: `Nanoparticle fillers and nanoparticle content changed hardness.${filler}`,
+    },
+    topic("pharmaceutique"),
+    { now },
+  );
+  assert.ok(ceramic.criteria.relevance.reasons.some((r) => r.code === "no-substance"));
+  const generic = extractEntities({
+    ...base,
+    title: "T",
+    abstract: "A",
+    meshHeadings: ["Pharmaceutical Preparations", "Antineoplastic Combined Chemotherapy Protocols"].map((name) => ({
+      name,
+      id: "D1",
+      major: false,
+      qualifiers: ["therapeutic use"],
+    })),
+  });
+  assert.deepEqual(
+    generic.entities.map((e) => e.type),
+    ["publication"],
+  );
+  for (const text of ["treated with GLP-1 RAs", "a GLP-1 receptor agonist", "GLP-1RAs", "glucagon-like peptide-1 receptor agonists"])
+    assert.ok(
+      extractEntities({ ...base, title: "T", abstract: text }).entities.some((e) => e.label === "GLP-1R"),
+      text,
+    );
+});

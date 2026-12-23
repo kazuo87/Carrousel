@@ -37,6 +37,16 @@ function termCount(text, keyword) {
   return (text.match(re) ?? []).length;
 }
 
+// Un sujet pharmaceutique suppose un produit ou son usage : « nanoparticle » dans une céramique dentaire n'en est pas un.
+const PHARMA =
+  /\b(drugs?|pharmac\w+|biopharm\w+|dos(?:e|es|ing|age)|formulations?|(?:drug|gene|rna|targeted) delivery|inhibitors?|(?:ant)?agonists?|antibod(?:y|ies)|antibiotics?|antimicrobials?|antifungals?|antivirals?|vaccines?|peptides?|therapeutics?|mrna|sirna|antisense|gene therapy|car-?t|biosimilars?|biologics?|chemotherapy|immunotherapy|insulins?|placebo)\b/gi;
+/** Part de la pertinence conservée : pleine si une substance ou une cible est nommée, réduite sinon. */
+function pharmaceutical(record) {
+  if (extractEntities(record).entities.some((e) => ["drug", "peptide", "target"].includes(e.type))) return 1;
+  if ((record.title.match(PHARMA) ?? []).length) return 0.9;
+  return (record.abstract.match(PHARMA) ?? []).length >= 3 ? 0.7 : 0.4;
+}
+
 function relevance(record, topic) {
   const reasons = [];
   const title = record.title.toLowerCase();
@@ -50,7 +60,12 @@ function relevance(record, topic) {
   if (!inTitle.length && !inIndex.length && inAbstract.length) reasons.push({ code: "keywords-abstract", terms: inAbstract.slice(0, 4) });
   // Densité : un terme isolé dans un long résumé ne fait pas un article sur le sujet.
   const occurrences = topic.keywords.reduce((n, k) => n + Math.min(termCount(abstract, k), 3), 0);
-  return { score: clamp(0.4 * Math.min(1, inTitle.length / 2) + 0.3 * Math.min(1, inIndex.length / 2) + 0.3 * Math.min(1, occurrences / 6)), reasons };
+  const share = pharmaceutical(record);
+  if (share < 0.9) reasons.push({ code: "no-substance" });
+  return {
+    score: clamp(share * (0.4 * Math.min(1, inTitle.length / 2) + 0.3 * Math.min(1, inIndex.length / 2) + 0.3 * Math.min(1, occurrences / 6))),
+    reasons,
+  };
 }
 
 function evidence(study) {
@@ -189,6 +204,13 @@ export function rankRecord(
   let exclusion = null;
   if (retraction === "retracted") exclusion = "retracted";
   else if (EXCLUDED_TITLE.test(record.title)) exclusion = "erratum";
+  else if (study.type === "protocol") exclusion = "protocol";
+  else if (
+    (record.publicationTypes ?? []).some((t) =>
+      /^(conference proceedings|congress|editorial|letter|comment|news|interview|biography|published erratum|retraction notice)$/i.test(t),
+    )
+  )
+    exclusion = "not-a-study";
   else if (!record.abstract || record.abstract.length < 400) exclusion = "no-abstract";
   else if (record.language && record.language !== "eng") exclusion = "language";
   if (exclusion) return { total: 0, accepted: false, permanent: true, exclusion, study, criteria: {} };
