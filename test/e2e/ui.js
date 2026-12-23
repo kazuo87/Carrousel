@@ -270,6 +270,28 @@ try {
   assert.equal(await page.evaluate(() => window.__x), undefined);
   ok("texte hostile neutralisé");
 
+  // Arabe : un identifiant se lit dans son ordre d'origine. On mesure la position des premiers et derniers caractères.
+  server.world.g.settings.update({ interfaceLanguage: "ar" });
+  await go("carrousel");
+  await page.reload();
+  await page.waitForSelector('a[href^="https://doi.org/"]');
+  const inOrder = await page.evaluate(() =>
+    [...document.querySelectorAll('a[href^="https://doi.org/"], a[href^="https://pubmed"]')].map((el) => {
+      const node = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();
+      const x = (i) => {
+        const r = document.createRange();
+        r.setStart(node, i);
+        r.setEnd(node, i + 1);
+        return r.getBoundingClientRect().left;
+      };
+      return x(0) < x(node.length - 1);
+    }),
+  );
+  assert.ok(inOrder.length >= 2 && inOrder.every(Boolean), "identifiants inversés en arabe");
+  server.world.g.settings.update({ interfaceLanguage: "fr" });
+  await page.reload();
+  ok("identifiants dans le bon ordre en arabe");
+
   // Repos : la relecture périodique de l'état ne doit pas réveiller la scène.
   await go("genesis");
   await page.reload();

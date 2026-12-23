@@ -42,6 +42,14 @@ export function portrait(id, size) {
   const key = `${JSON.stringify(c.identity)}|${size}`;
   if (!portraits.has(key)) portraits.set(key, paintOrganism(c.identity, size * 2 * 1.16));
   const src = portraits.get(key);
+  if (c.identity.form === "web") {
+    // Forme ajourée : sans fond sombre, elle disparaît en champ clair.
+    const disc = canvas.getContext("2d");
+    disc.fillStyle = `oklch(0.3 0.05 ${c.identity.hue})`;
+    disc.beginPath();
+    disc.arc(size, size, size * 0.72, 0, 7);
+    disc.fill();
+  }
   canvas.getContext("2d").drawImage(src, (size * 2 - src.width) / 2, (size * 2 - src.height) / 2);
   return canvas;
 }
@@ -54,7 +62,8 @@ export const facts = (rows) =>
     { class: "facts" },
     rows.filter(([, v]) => v !== null && v !== undefined && v !== "").map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]),
   );
-export const link = (url, text) => h("a", { href: url, target: "_blank", rel: "noreferrer noopener" }, text);
+/** Lien externe. Le texte est isolé : dans une page en arabe, un DOI garderait sinon ses deux moitiés inversées. */
+export const link = (url, text) => h("a", { href: url, target: "_blank", rel: "noreferrer noopener" }, h("bdi", {}, text));
 
 export function tabs(label, options, value, onpick) {
   const el = h(

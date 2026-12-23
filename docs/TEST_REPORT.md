@@ -6,7 +6,7 @@
 |---|---|---|
 | Moteur, `npm test` | Windows et Linux, à chaque envoi | 135 sur 135 |
 | dont tests d'origine | | 69 sur 69 |
-| Interface, `test/e2e/ui.js` | Chromium, Linux | 11 contrôles sur 11 |
+| Interface, `test/e2e/ui.js` | Chromium, Linux | 12 contrôles sur 12 |
 | Recette de l'exécutable, sources simulées | Windows, portable, sans Node | réussie |
 | Recette de l'exécutable, vraies sources | Windows | réussie |
 | Exécutable en un seul fichier | Windows | réussi |
@@ -57,6 +57,7 @@ Exécution de référence des exécutables : [51397954743](https://github.com/ka
 | Scène réveillée toutes les 30 secondes | mesure du processeur |
 | Essais jumeaux d'un même programme pris pour des doublons | essai de quota |
 | Textes superposés dans une petite fenêtre | contrôle de l'interface |
+| DOI affiché à l'envers dans les pages en arabe | relecture des captures |
 
 Tous sont corrigés, chacun avec un essai qui empêche son retour.
 
