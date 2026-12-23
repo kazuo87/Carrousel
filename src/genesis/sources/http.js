@@ -4,7 +4,8 @@
  */
 import { json } from "../../db/database.js";
 
-const AGENT = "carrousel-genesis/2.0 (+https://github.com/kazuo87/Carrousel)";
+// Nom générique du logiciel : ni compte, ni dépôt, ni adresse.
+const AGENT = "carrousel-genesis/2.0";
 export const SOURCES = {
   pubmed: { label: "PubMed / NCBI", home: "https://pubmed.ncbi.nlm.nih.gov", gapMs: 350 },
   clinicaltrials: { label: "ClinicalTrials.gov", home: "https://clinicaltrials.gov", base: "https://clinicaltrials.gov/api/v2", gapMs: 1300 },
