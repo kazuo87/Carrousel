@@ -8,27 +8,33 @@ Genesis vérifie qu'un article **dit ce que dit son résumé**. Il ne vérifie p
 
 | Critère | Poids | Ce qui est regardé |
 |---|---|---|
-| Pertinence | 25 % | mots du sujet dans le titre, l'indexation, le résumé |
+| Pertinence | 25 % | mots du sujet dans le titre, l'indexation, le résumé ; réduite si aucun médicament ni cible n'est nommé, ou si l'étude porte sur l'environnement ou l'élevage |
 | Force de la preuve | 25 % | type d'étude, avec une échelle propre au préclinique |
 | Nouveauté | 20 % | date d'indexation, annonce de nouveauté, distance à l'archive |
 | Impact clinique | 15 % | phase, critères majeurs, portée réglementaire, poids de la maladie |
 | Méthode | 10 % | effectif, randomisation, aveugle, statistiques, enregistrement |
 | Originalité | 5 % | entités absentes de l'atlas |
 
-Chaque note garde ses raisons, consultables dans le radar, y compris pour les publications écartées.
+Chaque note garde ses raisons, consultables dans le radar, y compris pour les publications écartées. Sont exclus d'office : publications rétractées, errata, protocoles sans résultat, actes de congrès, notices sans résumé.
 
-### Comparaison avec l'ancien moteur
+### Comparaison avec l'ancien moteur, sur de vraies publications
 
-| Mesure | Ancien | Genesis |
-|---|---|---|
-| Précision parmi les 5 premiers | 0,575 | 1,00 |
-| Qualité de l'ordre (nDCG@5) | 0,770 | 1,00 |
-| Précision de la sélection | 0,472 | 0,627 |
-| Bons articles retrouvés | 1,00 | 1,00 |
-| Doublons parmi les 5 premiers | 17,5 % | 0 % |
-| Sujets couverts | 8 / 8 | 8 / 8 |
+Pour chacun des huit sujets, les deux moteurs ont classé les mêmes 34 à 40 notices PubMed. Leurs cinq premiers choix ont été mêlés, triés par PMID et annotés **sans savoir quel moteur les avait retenus** : 3 à publier, 2 bon candidat, 1 marginal, 0 à écarter.
 
-**À lire avec prudence.** Le corpus contient 96 notices synthétiques, écrites et annotées par la personne qui a conçu le classement. Un défaut (doublons d'une même étude) a été corrigé après une première mesure à 0,80 et 0,884 : les valeurs de 1,00 sont donc ajustées au corpus. Elles montrent que la méthode fait mieux que l'ancienne sur ces cas, pas qu'elle est parfaite sur PubMed. Une vraie mesure demanderait quelques centaines de notices réelles annotées par des spécialistes.
+| Mesure | Lot 2, avant corrections | | Lot 3, version livrée | |
+|---|---|---|---|---|
+| | Ancien | Genesis | Ancien | **Genesis** |
+| Bons choix parmi les 5 premiers | 0,800 | 0,750 | 0,775 | **0,875** |
+| Qualité de l'ordre (nDCG@5) | 0,733 | 0,848 | 0,693 | **0,913** |
+| Note moyenne du premier choix, sur 3 | 1,88 | 2,50 | 2,00 | **2,75** |
+| Choix « à publier », sur 40 | 13 | 16 | 12 | **19** |
+| Choix « à écarter », sur 40 | 0 | 2 | 4 | **1** |
+
+La qualité de l'ordre est calculée sur les seules notices annotées.
+
+**Comment lire ces chiffres.** Un premier lot a montré des défauts qu'aucun essai synthétique ne révélait : protocoles sans résultat, actes de congrès, céramiques dentaires. Corrigés, ils ont laissé apparaître sur le lot 2 deux choix à écarter et une précision un peu inférieure à l'ancien moteur. Après de nouvelles corrections, le lot 3, jamais vu, a été mesuré une seule fois, sans réglage ensuite. L'annotation a été faite par la personne qui a conçu le classement, sur le titre, la revue et le type de publication. Elle ne remplace pas l'avis de spécialistes. Les annotations sont dans `test/genesis/annotations-reelles.json` ; `node test/e2e/real-ranking.js` refait la comparaison.
+
+Le corpus synthétique livré avec l'application (96 notices) sert à autre chose : vérifier qu'une nouvelle pondération ne dégrade rien avant de vous être proposée. Genesis y atteint 1,00 contre 0,575 pour l'ancien moteur, mais il a servi au développement : ce chiffre n'est pas une preuve de qualité.
 
 Le coût par article validé s'affiche dans « Contrôle des coûts ». Il n'a pas été mesuré en conditions réelles, faute de clé Anthropic dans l'environnement de développement.
 
