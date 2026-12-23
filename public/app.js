@@ -484,6 +484,17 @@
   }
 
   function connectEvents() {
+    if (window.genesis) {
+      // Application de bureau : les événements arrivent par le pont sécurisé, sans connexion réseau.
+      window.genesis.onEvent((event) => {
+        if (event.type !== "article") return;
+        const fresh = insertArticles([event.article]);
+        if (fresh.length) showToast(`${T.newArticle} : ${contentOf(event.article).title}`, () => { state.filter = null; renderFilters(); render(); goTo(0); });
+        refreshStatus();
+      });
+      window.genesis.onEngineState((s) => { if (s === "running") resync(); });
+      return;
+    }
     if (!("EventSource" in window)) {
       setInterval(resync, 60000);
       return;

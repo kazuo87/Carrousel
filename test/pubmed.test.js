@@ -147,19 +147,21 @@ test("PubMedClient : nouvelle tentative après 429 puis succès", async () => {
 });
 
 test("PubMedClient : échec définitif après 3 erreurs serveur, sans attente finale, Retry-After plafonné", async () => {
+  const waits = [];
+  const sleepImpl = async (ms) => { waits.push(ms); };
   const { impl, calls } = fakeFetch(() => jsonResponse("down", 503, { "retry-after": "0" }));
-  const client = new PubMedClient({ baseUrl: "https://example.test", fetchImpl: impl });
-  const t0 = Date.now();
+  const client = new PubMedClient({ baseUrl: "https://example.test", fetchImpl: impl, sleepImpl });
+  client.minGapMs = 0;
   await assert.rejects(client.search("x"), /503/);
   assert.equal(calls.length, 3);
-  const elapsed = Date.now() - t0;
-  assert.ok(elapsed >= 2500 && elapsed < 6000, `attentes 1 s + 2 s seulement (mesuré ${elapsed} ms)`);
+  assert.deepEqual(waits, [1000, 2000], "deux attentes seulement, aucune après le dernier échec");
 
+  waits.length = 0;
   const slow = fakeFetch((url, n) => (n === 1 ? jsonResponse("busy", 429, { "retry-after": "3600" }) : jsonResponse({ esearchresult: { count: "0", idlist: [] } })));
-  const client2 = new PubMedClient({ baseUrl: "https://example.test", fetchImpl: slow.impl });
-  const t1 = Date.now();
+  const client2 = new PubMedClient({ baseUrl: "https://example.test", fetchImpl: slow.impl, sleepImpl });
+  client2.minGapMs = 0;
   await client2.search("x");
-  assert.ok(Date.now() - t1 < 31000, "Retry-After de 3600 s plafonné à 30 s");
+  assert.deepEqual(waits, [30_000], "Retry-After de 3600 s plafonné à 30 s");
 });
 
 test("PubMedClient : erreur réseau convertie en message lisible", async () => {

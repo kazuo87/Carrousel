@@ -1,7 +1,7 @@
 /**
  * Fournisseurs d'illustration :
  *  - "svg" (défaut) : illustration scientifique procédurale, sans dépendance externe ;
- *  - "openai" : image générée par l'API Images d'OpenAI (gpt-image-1) à partir du prompt
+ *  - "openai" : image générée par l'API Images d'OpenAI (gpt-image-2.6-sunburst) à partir du prompt
  *    rédigé par le générateur d'article, avec repli automatique sur le SVG en cas d'erreur.
  */
 import fsp from "node:fs/promises";
@@ -27,7 +27,7 @@ export class SvgImageProvider {
 }
 
 export class OpenAiImageProvider {
-  constructor({ imagesDir, language = "fr", apiKey, model = "gpt-image-1", size = "1536x1024", baseUrl = "https://api.openai.com/v1", timeoutMs = 120000, fetchImpl = globalThis.fetch }) {
+  constructor({ imagesDir, language = "fr", apiKey, model = "gpt-image-2.6-sunburst", size = "1536x1024", baseUrl = "https://api.openai.com/v1", timeoutMs = 120000, fetchImpl = globalThis.fetch }) {
     if (!apiKey) throw new Error("IMAGE_PROVIDER=openai nécessite OPENAI_API_KEY");
     this.fallback = new SvgImageProvider({ imagesDir, language });
     this.imagesDir = imagesDir;

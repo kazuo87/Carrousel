@@ -88,7 +88,7 @@ profil `ant auth login`).
 - `IMAGE_PROVIDER=svg` (défaut) : illustration scientifique **procédurale** et déterministe (graine =
   PMID), thématisée : chaîne peptidique, anticorps IgG, graphe moléculaire, gélules + courbe
   dose-réponse, double hélice, cellules/bactéries, courbes de survie.
-- `IMAGE_PROVIDER=openai` : image générée par `gpt-image-1` à partir du prompt rédigé avec l'article
+- `IMAGE_PROVIDER=openai` : image générée par `gpt-image-2.6-sunburst` à partir du prompt rédigé avec l'article
   (clé `OPENAI_API_KEY`), avec repli automatique sur le SVG en cas d'erreur.
 
 ### 5. Carrousel (`public/`, `src/server.js`)

@@ -131,9 +131,13 @@ export class ArticleGenerator {
     } else {
       // Les identifiants (ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, profil `ant auth login`,
       // fédération d'identité) sont résolus par le SDK à la première requête.
-      this.client = client ?? new Anthropic({ timeout: claude.timeoutMs, maxRetries: claude.maxRetries ?? 1 });
-      this.confirmed = Boolean(client || process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
-      if (!client && !process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
+      this.client = client ?? new Anthropic({
+        timeout: claude.timeoutMs,
+        maxRetries: claude.maxRetries ?? 1,
+        ...(claude.apiKey ? { apiKey: claude.apiKey } : {}),
+      });
+      this.confirmed = Boolean(client || claude.apiKey || process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+      if (!client && !claude.apiKey && !process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
         log.info("ANTHROPIC_API_KEY absente : le SDK cherchera un profil ou une fédération d'identité ; sinon, génération extractive");
       }
     }

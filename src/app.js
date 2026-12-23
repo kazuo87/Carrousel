@@ -12,9 +12,21 @@ import { createServer } from "./server.js";
 
 const log = createLogger("app");
 
-export async function createApp({ withScheduler = true } = {}) {
-  loadDotEnv();
-  const config = buildConfig();
+/**
+ * @param {object} [options]
+ * @param {boolean} [options.withScheduler]
+ * @param {Record<string,string>} [options.env]  Configuration explicite (application de bureau) : ni `.env` ni
+ *   environnement du système ne sont alors lus.
+ * @param {string} [options.anthropicApiKey]
+ */
+export async function createApp({ withScheduler = true, env = null, anthropicApiKey = "" } = {}) {
+  if (!env) loadDotEnv();
+  const config = buildConfig(env ?? process.env);
+  if (env) {
+    // Bureau : jamais de clé implicite venue de l'environnement Windows, la dépense doit être consentie.
+    config.claude.apiKey = anthropicApiKey;
+    if (!anthropicApiKey) config.claude.enabled = false;
+  }
   setLogLevel(config.logLevel);
   const topics = getTopics(config.topics);
   const store = await new Store({ dataDir: config.dataDir, imagesDir: config.imagesDir, maxArticles: config.maxArticles }).init();

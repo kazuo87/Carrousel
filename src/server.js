@@ -10,6 +10,10 @@ import { pipeline } from "node:stream/promises";
 import { timingSafeEqual } from "node:crypto";
 import { ROOT_DIR } from "./config.js";
 import { createLogger } from "./logger.js";
+import { createClassicRouter, publicArticle } from "./api/classic-router.js";
+import { publicErrorMessage } from "./api/redact.js";
+
+export { publicArticle, publicErrorMessage };
 
 const log = createLogger("server");
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -105,15 +109,6 @@ function isTrustedLoopback(req) {
   return true;
 }
 
-/** Message d'erreur présentable : sans chemin absolu ni corps de réponse amont, tronqué. */
-export function publicErrorMessage(message) {
-  if (!message) return null;
-  return String(message)
-    .replace(/\/(?:[\w.@-]+\/)+[\w.@-]*/g, "…")
-    .replace(/\s+/g, " ")
-    .slice(0, 200);
-}
-
 /**
  * @param {object} deps
  * @param {object} deps.config
@@ -125,6 +120,7 @@ export function publicErrorMessage(message) {
  */
 export function createServer({ config, store, scheduler, runNow, topics, meta, getQuota = null }) {
   const clients = new Set();
+  const route = createClassicRouter({ config, store, scheduler, runNow, topics, meta, getQuota });
 
   store.onArticle((article) => {
     const data = `event: article\ndata: ${JSON.stringify(publicArticle(article))}\n\n`;
@@ -154,52 +150,8 @@ export function createServer({ config, store, scheduler, runNow, topics, meta, g
           );
           if (await sendFile(res, path.join(PUBLIC_DIR, "index.html"), { head })) return;
         }
-        if (pathname === "/healthz") return sendJson(res, 200, { ok: true });
-
-        if (pathname === "/api/articles") {
-          const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 30, 1), 200);
-          const offset = Math.max(Number(url.searchParams.get("offset")) || 0, 0);
-          const topic = url.searchParams.get("topic") || undefined;
-          const articles = store.listArticles({ limit, offset, topic }).map(publicArticle);
-          const total = topic ? store.articles.filter((a) => a.topic?.id === topic).length : store.articles.length;
-          return sendJson(res, 200, { articles, total, limit, offset });
-        }
-        const articleMatch = pathname.match(/^\/api\/articles\/([A-Za-z0-9._-]+)$/);
-        if (articleMatch) {
-          const article = store.getArticle(articleMatch[1]);
-          return article ? sendJson(res, 200, publicArticle(article)) : sendJson(res, 404, { error: "article introuvable" });
-        }
-        if (pathname === "/api/topics") {
-          return sendJson(
-            res,
-            200,
-            topics.map((t) => ({ id: t.id, label: t.label[config.articleLanguage] ?? t.id, labels: t.label, theme: t.theme, hue: t.hue })),
-          );
-        }
-        if (pathname === "/api/status") {
-          return sendJson(res, 200, {
-            now: new Date().toISOString(),
-            intervalMinutes: config.intervalMinutes,
-            language: config.articleLanguage,
-            languages: config.languages,
-            articleCount: store.articles.length,
-            seenCount: store.seen.pmids.size,
-            quota: getQuota ? getQuota() : null,
-            scheduler: scheduler ? scheduler.status() : null,
-            state: {
-              runs: store.state.runs,
-              lastRunAt: store.state.lastRunAt,
-              lastSuccessAt: store.state.lastSuccessAt,
-              lastError: store.state.lastError
-                ? { at: store.state.lastError.at, topic: store.state.lastError.topic ?? null, message: publicErrorMessage(store.state.lastError.message) }
-                : null,
-              lastResult: store.state.lastResult?.status === "error"
-                ? { status: "error", message: publicErrorMessage(store.state.lastResult.message) }
-                : store.state.lastResult ?? null,
-            },
-            generators: { ...meta, article: publicErrorMessage(meta.article) },
-          });
-        }
+        const api = await route({ method: req.method, pathname, searchParams: url.searchParams });
+        if (api) return sendJson(res, api.status, api.body);
         if (pathname === "/api/events") {
           res.writeHead(200, {
             "Content-Type": "text/event-stream",
@@ -243,15 +195,8 @@ export function createServer({ config, store, scheduler, runNow, topics, meta, g
         const provided = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
         const allowed = config.adminToken ? tokenMatches(provided, config.adminToken) : isTrustedLoopback(req);
         if (!allowed) return sendJson(res, 401, { error: "non autorisé (ADMIN_TOKEN requis)" });
-        if (!runNow) return sendJson(res, 503, { error: "génération désactivée sur ce serveur" });
-        const result = await runNow();
-        if (result?.status === "busy") return sendJson(res, 409, { status: "busy", error: "un tour est déjà en cours" });
-        if (result?.status === "error") return sendJson(res, 500, { status: "error", message: publicErrorMessage(result.error?.message) });
-        return sendJson(res, 200, {
-          status: result?.status ?? "done",
-          reason: result?.reason,
-          article: result?.article ? publicArticle(result.article) : undefined,
-        });
+        const api = await route({ method: "POST", pathname, searchParams: url.searchParams });
+        return sendJson(res, api.status, api.body);
       }
 
       return sendJson(res, 405, { error: "méthode non autorisée" });
@@ -269,10 +214,4 @@ export function createServer({ config, store, scheduler, runNow, topics, meta, g
   });
 
   return server;
-}
-
-/** Représentation publique d'un article (sans chemin de fichier local). */
-export function publicArticle(article) {
-  const { image, ...rest } = article;
-  return { ...rest, image: image ? { url: image.url, alt: image.alt, alts: image.alts ?? null, provider: image.provider } : null };
 }

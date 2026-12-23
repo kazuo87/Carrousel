@@ -1,0 +1,41 @@
+appId: org.carrousel.genesis
+productName: CARROUSEL GENESIS
+executableName: CARROUSEL_GENESIS
+copyright: Carrousel
+directories:
+  output: dist
+  buildResources: build
+files:
+  - desktop/**
+  - src/**
+  - ui/**
+  - public/**
+  - build/icon.png
+  - package.json
+  - "!**/*.map"
+  - "!node_modules/**/{test,tests,docs,example,examples}/**"
+asar: true
+npmRebuild: false
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch: x64
+nsis:
+  artifactName: CARROUSEL_GENESIS_Setup.exe
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  createDesktopShortcut: true
+  shortcutName: CARROUSEL GENESIS
+  installerLanguages: [fr_FR, en_US, ar_SA]
+  multiLanguageInstaller: true
+publish: null

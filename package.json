@@ -1,18 +1,19 @@
 {
-  "name": "carrousel-sci-bot",
-  "version": "1.0.0",
-  "description": "Bot qui génère toutes les 6 minutes un article scientifique (pharma, peptides, nouveaux médicaments, biosimilaires…) à partir de PubMed/NCBI et l'affiche dans un carrousel.",
+  "name": "carrousel-genesis",
+  "version": "2.0.0",
+  "description": "CARROUSEL GENESIS : veille scientifique pharmaceutique trilingue, application Windows et moteur Node.js.",
   "type": "module",
   "private": true,
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "scripts": {
     "start": "node src/index.js",
     "once": "node src/cli.js once",
     "serve": "node src/cli.js serve",
     "test": "node --test \"test/**/*.test.js\"",
-    "mock:eutils": "node test/mock-eutils-server.js"
+    "mock:eutils": "node test/mock-eutils-server.js",
+    "desktop": "electron ."
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.133.0",
@@ -22,6 +23,10 @@
   "license": "MIT",
   "devDependencies": {
     "electron": "^45.8.2",
-    "electron-builder": "^26.18.0"
-  }
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.56.1"
+  },
+  "productName": "CARROUSEL GENESIS",
+  "author": "Carrousel",
+  "main": "desktop/main.js"
 }

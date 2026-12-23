@@ -185,6 +185,10 @@ test("serveur : ADMIN_TOKEN protège le déclenchement", async () => {
 test("publicErrorMessage : masque les chemins et tronque", () => {
   assert.equal(publicErrorMessage("NCBI esearch a répondu 500: <html>…"), "NCBI esearch a répondu 500: <html>…");
   assert.equal(publicErrorMessage("ENOENT: open '/var/lib/app/data/x.svg'"), "ENOENT: open '…'");
+  assert.equal(publicErrorMessage("Fichier C:\\Users\\Jean Dupont\\AppData\\seen.json illisible"), "Fichier … illisible");
+  assert.equal(publicErrorMessage("partage \\\\serveur\\dossier\\x refusé"), "partage … refusé");
+  assert.ok(!publicErrorMessage("401 pour sk-ant-api03-AAAABBBBCCCCDDDD").includes("AAAABBBB"));
+  assert.ok(!publicErrorMessage("GET ?api_key=abcdef&email=moi@exemple.org").includes("moi@exemple.org"));
   assert.equal(publicErrorMessage("x".repeat(300)).length, 200);
   assert.equal(publicErrorMessage(""), null);
 });

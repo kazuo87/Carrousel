@@ -71,7 +71,8 @@ export function buildConfig(env = process.env) {
 
       // Serveur HTTP
       port: num("PORT", 3000),
-      host: str("HOST", "0.0.0.0"),
+      // Écoute locale par défaut. HOST=0.0.0.0 ouvre l'accès au réseau (Docker, autre appareil).
+      host: str("HOST", "127.0.0.1"),
       adminToken: str("ADMIN_TOKEN", ""),
 
       // Contenu : langues générées (la première est la langue principale / par défaut de l'interface)
@@ -101,6 +102,8 @@ export function buildConfig(env = process.env) {
       // Génération d'article (Claude)
       claude: {
         enabled: bool("CLAUDE_ENABLED", true),
+        // Renseignée par l'application de bureau (coffre chiffré). En ligne de commande, le SDK lit l'environnement.
+        apiKey: "",
         model: str("CLAUDE_MODEL", "claude-opus-5-5"),
         effort: str("CLAUDE_EFFORT", "medium"),
         // Le raisonnement adaptatif consomme aussi des jetons de sortie : laisser de la marge.
@@ -118,7 +121,7 @@ export function buildConfig(env = process.env) {
       image: {
         provider: str("IMAGE_PROVIDER", "svg"), // "svg" | "openai"
         openaiApiKey: str("OPENAI_API_KEY", ""),
-        openaiModel: str("OPENAI_IMAGE_MODEL", "gpt-image-1"),
+        openaiModel: str("OPENAI_IMAGE_MODEL", "gpt-image-2.6-sunburst"),
         openaiSize: str("OPENAI_IMAGE_SIZE", "1536x1024"),
         openaiBaseUrl: str("OPENAI_BASE_URL", "https://api.openai.com/v1"),
         timeoutMs: num("IMAGE_TIMEOUT_MS", 120000),

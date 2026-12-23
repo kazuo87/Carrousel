@@ -17,16 +17,17 @@ test("buildConfig : valeurs par défaut", () => {
   assert.equal(cfg.image.provider, "svg");
   assert.deepEqual(cfg.pubmed.windowsDays, [14, 60, 365]);
   assert.ok(cfg.pubmed.baseUrl.startsWith("https://eutils.ncbi.nlm.nih.gov"));
-  assert.ok(cfg.imagesDir.endsWith("/data/images"));
+  assert.ok(cfg.imagesDir.endsWith(path.join("data", "images")));
+  assert.equal(cfg.host, "127.0.0.1", "pas d'exposition au réseau par défaut");
 });
 
 test("buildConfig : surcharge et validation", () => {
-  const cfg = buildConfig({ INTERVAL_MINUTES: "3", TOPICS: "peptides, biosimilaires", PUBMED_WINDOWS_DAYS: "7,30", ARTICLE_LANGUAGE: "en", DATA_DIR: "/tmp/x" });
+  const cfg = buildConfig({ INTERVAL_MINUTES: "3", TOPICS: "peptides, biosimilaires", PUBMED_WINDOWS_DAYS: "7,30", ARTICLE_LANGUAGE: "en", DATA_DIR: path.join(os.tmpdir(), "x") });
   assert.equal(cfg.intervalMinutes, 3);
   assert.deepEqual(cfg.topics, ["peptides", "biosimilaires"]);
   assert.deepEqual(cfg.pubmed.windowsDays, [7, 30]);
   assert.equal(cfg.articleLanguage, "en");
-  assert.equal(cfg.dataDir, "/tmp/x");
+  assert.equal(cfg.dataDir, path.resolve(os.tmpdir(), "x"));
   assert.throws(() => buildConfig({ INTERVAL_MINUTES: "0" }), /INTERVAL_MINUTES/);
   assert.throws(() => buildConfig({ INTERVAL_MINUTES: "abc" }), /INTERVAL_MINUTES/);
   assert.throws(() => buildConfig({ ARTICLE_LANGUAGE: "de" }), /ARTICLE_LANGUAGE/);

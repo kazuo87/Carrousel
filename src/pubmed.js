@@ -35,7 +35,8 @@ export class PubMedClient {
    * @param {number} [options.timeoutMs]
    * @param {typeof fetch} [options.fetchImpl]
    */
-  constructor({ baseUrl, apiKey = "", email = "", tool = "carrousel-sci-bot", timeoutMs = 20000, fetchImpl = globalThis.fetch }) {
+  constructor({ baseUrl, apiKey = "", email = "", tool = "carrousel-sci-bot", timeoutMs = 20000, fetchImpl = globalThis.fetch, sleepImpl = sleep }) {
+    this.sleep = sleepImpl;
     this.baseUrl = baseUrl.replace(/\/+$/, "");
     this.apiKey = apiKey;
     this.email = email;
@@ -64,7 +65,7 @@ export class PubMedClient {
     let lastError;
     for (let attempt = 1; attempt <= attempts; attempt++) {
       const wait = this.lastRequestAt + this.minGapMs - Date.now();
-      if (wait > 0) await sleep(wait);
+      if (wait > 0) await this.sleep(wait);
       this.lastRequestAt = Date.now();
       try {
         const res = await this.fetchImpl(url, {
@@ -75,7 +76,7 @@ export class PubMedClient {
           lastError = new Error(`NCBI ${endpoint} a répondu ${res.status}`);
           if (attempt < attempts) {
             const retryAfter = Math.min(Number(res.headers.get("retry-after")) || 0, MAX_RETRY_AFTER_S);
-            await sleep(Math.max(retryAfter * 1000, 1000 * 2 ** (attempt - 1)));
+            await this.sleep(Math.max(retryAfter * 1000, 1000 * 2 ** (attempt - 1)));
           }
           continue;
         }
@@ -90,7 +91,7 @@ export class PubMedClient {
         } else {
           throw err;
         }
-        if (attempt < attempts) await sleep(1000 * 2 ** (attempt - 1));
+        if (attempt < attempts) await this.sleep(1000 * 2 ** (attempt - 1));
       }
     }
     throw lastError ?? new Error(`NCBI ${endpoint} : échec`);
