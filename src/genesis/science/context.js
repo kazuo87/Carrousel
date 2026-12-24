@@ -91,6 +91,12 @@ export function polarity(input, lang) {
   return { none, up: (text.match(L.up) ?? []).length > 0, down: (text.match(L.down) ?? []).length > 0 };
 }
 
+const PEOPLE = {
+  en: /^\s+(?:[a-z-]+\s+){0,2}(?:patients|adults|participants|people|children|women|men|subjects|volunteers|individuals)\b/i,
+  fr: /^\s+(?:patiente?s|adultes|participante?s|personnes|enfants|femmes|hommes|sujets|volontaires)(?!\p{L})/iu,
+  ar: /^\s+(?:مريض|مرضى|بالغ|مشارك|شخص|طفل|امرأة|رجل|متطوع)/u,
+};
+
 const CAUSAL = {
   en: /\b(?:caus(?:es?|ed)|prevent(?:s|ed)?|reduc(?:es|ed)|improv(?:es|ed)|protects?|cures?|leads? to|results? in|increas(?:es|ed))\b/i,
   fr: /(?:\bcaus(?:e|ent|é)\b|\bprévien\w+|\bprévenu|\brédui(?:t|sent)\b|\ba réduit\b|\bamélior(?:e|ent|é)\b|\bprotèg\w+|\bguéri\w+|\bentraîn\w+|\bprovoqu\w+|\baugment(?:e|ent)\b)/iu,
@@ -119,6 +125,14 @@ export function checkSentence({ text, lang, quotes, dossier, extra = [] }) {
     else if (status === "bare") issues.push({ severity: "major", code: "unit-missing", value });
     else if (status === "absent" && !trivial) issues.push({ severity: "critical", code: "number-absent", value });
     else if (status === "rounded") issues.push({ severity: "major", code: "number-rounded", value });
+  }
+
+  // « 52 adultes » quand la source ne connaît 52 que comme une durée : un effectif se lit parmi les nombres sans unité.
+  const plain = normalizeText(text);
+  for (const n of extractNumbers(plain, lang)) {
+    if (n.unit || n.decimals || n.value <= 10 || !PEOPLE[lang].test(plain.slice(n.index + n.raw.length))) continue;
+    const same = index.items.filter((x) => x.value === n.value);
+    if (same.length && same.every((x) => x.unit)) issues.push({ severity: "critical", code: "unit-mismatch", value: n.raw });
   }
 
   // Bonne valeur, mauvais groupe : la faute la plus dangereuse d'un résumé d'essai.

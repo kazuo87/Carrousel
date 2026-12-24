@@ -15,6 +15,7 @@ export const TOOLS = {
   "ai.generate": { access: "paid" },
   "image.generate": { access: "paid" },
   "image.engrave": { access: "local" },
+  "image.paint": { access: "local" },
   "archive.read": { access: "local" },
   "archive.write": { access: "local" },
   "article.publish": { access: "sensitive" },
@@ -219,9 +220,13 @@ export const FOUNDING = [
       bot(
         "engraver",
         t("Graveur", "Engraver", "النقّاش"),
-        t("Grave une illustration conceptuelle", "Engraves a conceptual illustration", "ينقش رسمًا مفاهيميًا"),
+        t(
+          "Compose les couvertures sur l'ordinateur, à partir de la vraie molécule quand elle est connue",
+          "Renders covers on this computer, from the real molecule when it is known",
+          "يُعدّ الأغلفة على الحاسوب انطلاقًا من الجزيء الحقيقي عندما يكون معروفًا",
+        ),
         ["visualis.illustrate"],
-        ["image.engrave", "archive.read"],
+        ["image.paint", "image.engrave", "archive.read"],
       ),
       agent(
         "illustrator",

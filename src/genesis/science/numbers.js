@@ -8,8 +8,7 @@ const SPACE = "[ \\u00a0\\u202f\\u2009]";
 
 /** Chiffres arabo-indiens, séparateurs et signes arabes ramenés à une écriture commune. */
 export function normalizeText(text) {
-  return String(text ?? "")
-    .normalize("NFC")
+  return wordsToDigits(String(text ?? "").normalize("NFC"))
     .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
     .replace(/\u066b/g, ".")
@@ -18,6 +17,46 @@ export function normalizeText(text) {
     .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
     .replace(/·(?=\d)/g, ".");
 }
+
+const SMALL = Object.fromEntries(
+  "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen"
+    .split(" ")
+    .map((w, i) => [w, i]),
+);
+const TENS = Object.fromEntries("twenty thirty forty fifty sixty seventy eighty ninety".split(" ").map((w, i) => [w, (i + 2) * 10]));
+const WORD = `(?:${[...Object.keys(SMALL), ...Object.keys(TENS), "hundred", "thousand"].join("|")})`;
+const SPELLED = new RegExp(`\\b${WORD}(?:(?:[ -]| and )${WORD})*\\b`, "gi");
+
+/**
+ * « Five hundred twenty-six patients » → « 526 patients ». Un effectif écrit en toutes lettres échapperait à tous les
+ * contrôles, et c'est là que les petits modèles se trompent. Jusqu'à dix, le mot reste : « two groups ».
+ */
+export function wordsToDigits(text) {
+  return text.replace(SPELLED, (m) => {
+    let total = 0;
+    let part = 0;
+    for (const w of m.toLowerCase().split(/[ -]/)) {
+      if (w === "and") continue;
+      if (w === "hundred") part = (part || 1) * 100;
+      else if (w === "thousand") {
+        total += (part || 1) * 1000;
+        part = 0;
+      } else part += SMALL[w] ?? TENS[w];
+    }
+    const n = total + part;
+    return n > 10 ? String(n) : m;
+  });
+}
+
+/** Nombre de plus de dix écrit en lettres, en français ou en arabe : invérifiable, donc refusé. */
+const IN_WORDS = {
+  fr: /(?<![\p{L}])(?:onze|douze|treize|quatorze|quinze|seize|vingts?|trente|quarante|cinquante|soixante|septante|nonante|(?<!pour )cents?|mille)(?![\p{L}])/iu,
+  ar: /(?<![\p{L}])[وب]?(?:عشرون|عشرين|ثلاثون|ثلاثين|أربعون|أربعين|خمسون|خمسين|ستون|ستين|سبعون|سبعين|ثمانون|ثمانين|تسعون|تسعين|مئة|مائة|مئتان|مئتين|مائتان|مائتين|\p{L}{3,6}(?:مئة|مائة)|ألف|ألفًا|آلاف)(?![\p{L}])/u,
+};
+export const spelledNumber = (text, lang) =>
+  String(text ?? "")
+    .replace(/(?:ب|في )ال(?:مئة|مائة)/g, "%")
+    .match(IN_WORDS[lang] ?? /$^/)?.[0] ?? null;
 
 /** Unités reconnues, ramenées à un code commun aux trois langues. */
 const UNITS = [

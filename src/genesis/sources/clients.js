@@ -109,6 +109,10 @@ export function createClients(http) {
       };
       const rec = await http.getJson("pubchem", `/compound/cid/${props.CID}/record/JSON?record_type=2d`, { ttlDays: 60, ...options }).catch(() => null);
       out.structure = readStructure(rec);
+      // Conformation calculée par PubChem ; absente pour les très grosses molécules et les sels.
+      out.structure3d = readStructure(
+        await http.getJson("pubchem", `/compound/cid/${props.CID}/record/JSON?record_type=3d`, { ttlDays: 60, ...options }).catch(() => null),
+      );
       return out;
     },
 
@@ -178,7 +182,7 @@ export function readStructure(record) {
   const c = record?.PC_Compounds?.[0];
   const conf = c?.coords?.[0]?.conformers?.[0];
   if (!c?.atoms?.element || !conf?.x) return null;
-  const position = new Map(c.coords[0].aid.map((aid, i) => [aid, [conf.x[i], conf.y[i]]]));
+  const position = new Map(c.coords[0].aid.map((aid, i) => [aid, [conf.x[i], conf.y[i], conf.z?.[i]]]));
   const bonds = (c.bonds?.aid1 ?? []).map((a, i) => [a, c.bonds.aid2[i], c.bonds.order?.[i] ?? 1]);
   // Hydrogènes portés par un carbone : implicites, comme dans toute formule développée.
   const element = new Map(c.atoms.aid.map((aid, i) => [aid, c.atoms.element[i]]));
@@ -192,8 +196,8 @@ export function readStructure(record) {
   const index = new Map(keep.map((aid, i) => [aid, i]));
   return {
     atoms: keep.map((aid) => {
-      const [x, y] = position.get(aid) ?? [0, 0];
-      return [ELEMENTS[element.get(aid)] ?? "?", Math.round(x * 100) / 100, Math.round(y * 100) / 100];
+      const p = position.get(aid) ?? [0, 0];
+      return [ELEMENTS[element.get(aid)] ?? "?", ...p.filter((v) => v !== undefined).map((v) => Math.round(v * 100) / 100)];
     }),
     bonds: bonds.filter(([a, b]) => index.has(a) && index.has(b)).map(([a, b, o]) => [index.get(a), index.get(b), o]),
   };

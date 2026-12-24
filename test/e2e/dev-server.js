@@ -14,6 +14,7 @@ const MIME = {
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".jpg": "image/jpeg",
   ".woff2": "font/woff2",
 };
 const SHIM = `const subs=[];new EventSource("/__events").onmessage=(e)=>subs.forEach((f)=>f(JSON.parse(e.data)));

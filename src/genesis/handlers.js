@@ -26,6 +26,7 @@ import { buildSimilarity, rankAll } from "./science/ranking.js";
 import { classifyStudy, findComparisons, retractionStatus, sampleSize } from "./science/study.js";
 import { entityId, extractEntities } from "./science/entities.js";
 import { revisionNotes, verifyArticle, verifyClaims } from "./science/evidence.js";
+import { themeFor } from "./visual/studio.js";
 
 const WINDOWS = [14, 60, 365];
 const PAGE = 40;
@@ -308,7 +309,7 @@ export const MISSION_TYPES = [
       return {
         found: Boolean(c),
         database: "PubChem",
-        attributes: c ? { compound: { ...c, structure: undefined }, structure: c.structure } : {},
+        attributes: c ? { compound: { ...c, structure: undefined, structure3d: undefined }, structure: c.structure, structure3d: c.structure3d } : {},
         externalIds: c ? { pubchem: String(c.cid) } : {},
       };
     },
@@ -625,16 +626,33 @@ export const MISSION_TYPES = [
       const lang = ctx.settings.get("interfaceLanguage");
       const main = draft.content[lang] ?? Object.values(draft.content)[0];
       const external = ctx.settings.get("imageProvider") === "openai" && ctx.images.external && !ctx.inputs.engrave;
-      if (external) ctx.actAs("visualis.illustrator");
-      const image = await ctx.use(external ? "image.generate" : "image.engrave", {
+      const record = ctx.record();
+      const topic = ctx.topic();
+      const alts = Object.fromEntries(Object.entries(draft.content).map(([l, c]) => [l, c.imageAlt]));
+      if (external) {
+        ctx.actAs("visualis.illustrator");
+        const image = await ctx.use("image.generate", {
+          id: `pmid-${ctx.inputs.pmid}`,
+          record,
+          topic,
+          article: { imagePrompt: draft.imagePrompt, imageAlt: main.imageAlt },
+        });
+        return { image: { ...image, nature: "conceptual" }, alts };
+      }
+      // La molécule du titre, si PubChem en donne la structure ; sinon une évocation du domaine, annoncée comme telle.
+      const drugs = extractEntities(record)
+        .entities.filter((e) => ["drug", "peptide"].includes(e.type))
+        .map((e) => e.label);
+      const named = drugs.filter((d) => record.title.toLowerCase().includes(d.toLowerCase()));
+      const image = await ctx.use("image.paint", {
         id: `pmid-${ctx.inputs.pmid}`,
-        record: ctx.record(),
-        topic: ctx.topic(),
-        article: { imagePrompt: draft.imagePrompt, imageAlt: main.imageAlt },
+        seed: ctx.inputs.pmid,
+        topic: { theme: themeFor(named.length ? named : drugs, topic), hue: topic.hue },
+        compound: ctx.atlas.compoundFor(named),
       });
-      return { image: { ...image, nature: "conceptual" }, alts: Object.fromEntries(Object.entries(draft.content).map(([l, c]) => [l, c.imageAlt])) };
+      return { image, alts: image.alts };
     },
-    validate: [{ name: "image-labelled", check: (r) => r.image.nature === "conceptual" && Boolean(r.image.file) }],
+    validate: [{ name: "image-labelled", check: (r) => ["conceptual", "structure"].includes(r.image.nature) && Boolean(r.image.file) }],
     next: (ctx) => [{ type: "council.publish", inputs: { ...ctx.inputs, illustration: ctx.mission.id }, dedupeKey: `publish:${ctx.inputs.pmid}` }],
   },
   {

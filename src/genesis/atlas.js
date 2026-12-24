@@ -118,6 +118,17 @@ export class Atlas {
     return r ? Atlas.view(r) : null;
   }
 
+  /** Première molécule de la liste dont PubChem donne la structure, en trois dimensions de préférence. */
+  compoundFor(names) {
+    for (const name of names) {
+      const row = this.db.get("SELECT * FROM entities WHERE type IN ('drug','peptide') AND lower(label) = lower(?) LIMIT 1", name);
+      const a = row && Atlas.view(row).attributes;
+      const structure = a?.structure3d ?? a?.structure;
+      if (structure) return { name: row.label, cid: a.compound?.cid ?? null, structure };
+    }
+    return null;
+  }
+
   search({ type, q, limit = 60, offset = 0 } = {}) {
     const where = [];
     const params = [];
@@ -141,7 +152,7 @@ export class Atlas {
         .all(`SELECT * FROM entities ${clause} ORDER BY mentions DESC, last_seen_at DESC, label LIMIT ? OFFSET ?`, ...params, limit, offset)
         .map((r) => {
           const v = Atlas.view(r);
-          const { structure, ...attributes } = v.attributes;
+          const { structure, structure3d, ...attributes } = v.attributes;
           return { ...v, attributes, hasStructure: Boolean(structure) };
         }),
       byType: Object.fromEntries(this.db.all("SELECT type, count(*) n FROM entities GROUP BY type").map((r) => [r.type, r.n])),

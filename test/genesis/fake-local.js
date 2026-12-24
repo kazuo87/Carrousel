@@ -48,7 +48,7 @@ export class FakeLocal {
   }
   repairOrTranslate({ system, prompt, schema }) {
     const [field, { minItems: n }] = Object.entries(schema.properties)[0];
-    const numbered = [...prompt.matchAll(/^\d+\. (.+)$/gm)].slice(-n).map((m) => m[1]);
+    const numbered = [...prompt.matchAll(/^\d+\. (.+)$/gm)].slice(0, n).map((m) => m[1]);
     if (!/translate/i.test(system))
       return {
         t: numbered.map(() =>
@@ -59,7 +59,7 @@ export class FakeLocal {
       };
     const lang = /Arabic/.test(system) ? "ar" : "fr";
     if (lang === this.breakLanguage) return { [field]: numbered.map(() => "This sentence was not translated at all.") };
-    return { [field]: numbered.map((s) => translate(s.replace(/ \(Problem to avoid:.*$/, ""), lang)) };
+    return { [field]: numbered.map((s) => translate(s, lang)) };
   }
   async embed(texts) {
     // « ok » : tout proche de tout. « faibles » : les phrases rédigées s'écartent des preuves.

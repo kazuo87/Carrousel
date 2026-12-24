@@ -152,3 +152,47 @@ test("originalité : une phrase recopiée se voit, une reformulation non", () =>
   );
   assert.ok(copied(FAITHFUL["40000004"].en.summary, src).longest < 14);
 });
+
+test("nombres en toutes lettres : lus dans la source, refusés dans les versions", async () => {
+  const { wordsToDigits, spelledNumber, extractNumbers } = await import("../../src/genesis/science/numbers.js");
+  const { judge } = await import("../../src/genesis/local/writer.js");
+  assert.equal(wordsToDigits("Five hundred twenty-six adults in two groups"), "526 adults in two groups");
+  assert.equal(wordsToDigits("One thousand two hundred and four, forty percent, one of ten"), "1204, 40 percent, one of ten");
+  assert.equal(extractNumbers("Six hundred twelve patients", "en")[0].value, 612);
+  // Erreur réelle d'un petit modèle pendant les essais : 526 devenu 52 en français et 72 en arabe.
+  assert.equal(spelledNumber("Cinquante-deux adultes", "fr"), "Cinquante");
+  assert.ok(spelledNumber("اثني وسبعين بالغًا", "ar"));
+  for (const [s, l] of [
+    ["42,1 pour cent des patients, chez deux groupes", "fr"],
+    ["42.1 بالمئة من المرضى و14 نقطة مئوية", "ar"],
+  ])
+    assert.equal(spelledNumber(s, l), null, s);
+  const dossier = buildDossier(recordByPmid("40000001"));
+  const refs = dossier.assertions.filter((a) => /526/.test(wordsToDigits(a.quote))).map((a) => a.id);
+  const bad = (text, lang) =>
+    judge({ text, lang, refs, slot: "methods", dossier, master: "526 adults with rheumatoid arthritis were randomized." }).map((i) => i.code);
+  assert.ok(bad("Cinquante-deux adultes atteints de polyarthrite ont été randomisés.", "fr").includes("number-in-words"));
+  assert.ok(bad("Au total, 52 adultes atteints de polyarthrite ont été randomisés.", "fr").includes("unit-mismatch"), "52 est une durée dans la source");
+  assert.deepEqual(bad("Au total, 526 adultes atteints de polyarthrite ont été randomisés.", "fr"), []);
+});
+
+test("terminologie et portée : médiane, espèce, groupe ajouté, titre resté en anglais", async () => {
+  const { judge } = await import("../../src/genesis/local/writer.js");
+  const { termsFor } = await import("../../src/genesis/science/glossary.js");
+  const trial = buildDossier(recordByPmid("40000004"));
+  const survival = trial.assertions.find((a) => /11\.8/.test(a.quote)).id;
+  const master = "Median overall survival was 11.8 months with zoldonrasib and 7.9 months with chemotherapy.";
+  const codes = (o) => judge({ dossier: trial, refs: [survival], slot: "results", master, ...o }).map((i) => i.code);
+  assert.deepEqual(codes({ lang: "ar", text: "بلغ وسيط البقاء الإجمالي 11.8 شهرًا مع Zoldonrasib و7.9 أشهر مع العلاج الكيميائي." }), []);
+  assert.ok(
+    codes({ lang: "ar", text: "بلغ متوسط البقاء الإجمالي 11.8 شهرًا مع Zoldonrasib و7.9 أشهر مع العلاج الكيميائي." }).includes("term-lost"),
+    "moyenne au lieu de médiane",
+  );
+  assert.ok(termsFor([master], "ar").some((x) => x.startsWith("median = ")));
+  const mice = buildDossier(recordByPmid("40000002"));
+  const title = (text, lang, m = "Preclinical study of a cyclic peptide in mice") =>
+    judge({ dossier: mice, refs: mice.assertions.map((a) => a.id), slot: "title", master: m, text, lang }).map((i) => i.code);
+  assert.ok(title("Étude préclinique d'un peptide cyclique chez le rat", "fr").includes("term-added"));
+  assert.deepEqual(title("Étude préclinique d'un peptide cyclique chez la souris", "fr"), []);
+  assert.ok(title("Preclinical study of a cyclic peptide in mice", "fr").includes("wrong-language"));
+});

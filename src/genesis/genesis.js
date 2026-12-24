@@ -28,6 +28,7 @@ import { createClients } from "./sources/clients.js";
 import { SourceHttp } from "./sources/http.js";
 import { Strategies } from "./strategies.js";
 import { Treasury } from "./treasury.js";
+import { Studio } from "./visual/studio.js";
 
 const OPENAI_IMAGE_MODEL = "gpt-image-2.6-sunburst";
 const NETWORK_TOOLS = {
@@ -59,6 +60,7 @@ export class Genesis {
     local = null,
     runtimeDir = null,
     scan = scanResources,
+    coverWidth = 1280,
     fetchImpl = globalThis.fetch,
     now = () => new Date(),
     gapScale = 1,
@@ -78,6 +80,7 @@ export class Genesis {
     // Toutes les sorties réseau passent par le gouverneur, y compris celles des bibliothèques.
     fetchImpl = g.governor.fetch;
     g.scanResources = scan;
+    g.coverWidth = coverWidth;
     g.registry = new CivilizationRegistry({ db: g.db, bus: g.bus, now });
     g.registry.seed();
     g.archive = new Archive({ db: g.db, settings: g.settings, registry: g.registry, now });
@@ -129,6 +132,7 @@ export class Genesis {
     this.pubmed = new PubMedClient({ ...this.pubmedOptions, apiKey: this.secrets.ncbi || "", email: this.settings.get("ncbiEmail") });
     this.pubmed.minGapMs *= this.gapScale;
     this.images = {
+      studio: new Studio({ imagesDir: this.imagesDir, width: this.coverWidth }),
       svg: new SvgImageProvider({ imagesDir: this.imagesDir }),
       external: this.secrets.openai
         ? new OpenAiImageProvider({ fetchImpl: this.governor.fetch, imagesDir: this.imagesDir, apiKey: this.secrets.openai, model: OPENAI_IMAGE_MODEL })
@@ -246,6 +250,7 @@ export class Genesis {
     }
     if (name === "ai.generate") return this.ai.call({ mission, signal, ...args[0] });
     if (name === "strategy.propose") return this.evolution.run();
+    if (name === "image.paint") return this.images.studio.paint({ ...args[0], signal });
     if (name === "image.engrave") return this.images.svg.generate(args[0]);
     if (name === "local.generate") return this.generateLocally(args[0], { mission, signal });
     if (name === "local.embed") return this.measured({ mission, task: "embed", model: this.local.embeddingModel }, () => this.local.embed(args[0], signal));

@@ -1,4 +1,5 @@
 /** Enchaînement de la rédaction locale, indépendant du moteur de missions : le banc d'essai exécute le même code. */
+import { wordsToDigits } from "../science/numbers.js";
 import { assembleContent, complete, dedupe, failing, flatten, judge, masterRequest, repairRequest, translationRequest } from "./writer.js";
 
 /** Article maître : génération, contrôle, une seule réécriture des phrases fautives. */
@@ -13,7 +14,11 @@ export async function writeMaster(dossier, generate, options = {}) {
     bad.forEach((s, i) => {
       const next = fixed.data.t?.[i];
       if (!next?.text) return;
-      const candidate = { slot: s.slot, text: next.text.replace(/\s+/g, " ").trim(), refs: ["title", "dek"].includes(s.slot) ? s.refs : (next.refs ?? s.refs) };
+      const candidate = {
+        slot: s.slot,
+        text: wordsToDigits(next.text).replace(/\s+/g, " ").trim(),
+        refs: ["title", "dek"].includes(s.slot) ? s.refs : (next.refs ?? s.refs),
+      };
       Object.assign(s, candidate, { issues: failing(judge({ ...candidate, lang: "en", dossier })) });
     });
   }
@@ -34,6 +39,7 @@ export async function translateRows(rows, lang, dossier, generate, options = {})
     ...translationRequest(
       rows.map((s) => s.en),
       lang,
+      dossier.drugs,
     ),
     ...options,
     task: `translate-${lang}`,

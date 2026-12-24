@@ -330,6 +330,7 @@ export async function openWorld({
     fetchImpl: network.fetchImpl,
     now: () => new Date(clock.at),
     gapScale: 0,
+    coverWidth: 64,
     ...rest,
   };
   const g = await Genesis.open(options);
