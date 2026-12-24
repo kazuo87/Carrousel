@@ -72,7 +72,7 @@ const LEXICON = {
   fr: {
     none: /(?:\baucune? (?:différence|amélioration|effet|bénéfice|changement|réduction|augmentation|association|preuve|signal|nouveau)|\bpas de (?:différence|bénéfice|changement|signal|preuve)|\bn(?:'|’|e )(?:a|ont|est|était|diffère|diffèrent|améliore|réduit|modifie)[^.]{0,12}\bpas\b|\bnon significati\w+|\bsimilaires?|\bcomparables?|\béquivalen\w+|\bnon[- ]inféri\w+|\binchangée?s?|\bvoisine?s?)/giu,
     up: /(?:\baugment\w*|\baccr\w+|\bsupérieure?s?|\bplus (?:élevée?s?|longue?s?|grande?s?|fréquente?s?|importante?s?|efficaces?|souvent)|\bamélior\w*|\bprolong\w*|\ballong\w*|\bhausse|\bdavantage)/giu,
-    down: /(?:\bdiminu\w*|\brédui\w*|\bréduction\w*|\bbaiss\w*|\binférieure?s?|(?<!\bau |\bdu |ou )\bmoins\b|\bplus (?:faibles?|courte?s?|bas(?:ses?)?)|\babaiss\w*|\brecul\w*|\bmoindre)/giu,
+    down: /(?:\bdiminu\w*|\brédui\w*|\bréduction\w*|\bbaiss\w*|\binférieure?s?|(?<!\bau |\bdu |ou )\bmoins\b|\bplus (?:faibles?|courte?s?|bas(?:ses?)?)|\babaiss\w*|\brecul\w*|\bmoindre(?!s carrés))/giu,
   },
   ar: {
     none: /(?:لا (?:يوجد |توجد )?(?:فرق|فروق|اختلاف|دليل|تغير|تغيّر)|لم (?:يكن|تكن|يختلف|تختلف|يُلاحظ|تُلاحظ|يلاحظ|تلاحظ|يحسن|يحسّن|يتحسن|تظهر|يظهر)|دون فرق|غير (?:دال|دالة|معنوي|معنوية)|مماثل|متماثل|متقارب|متشابه|مكافئ|يكافئ|تكافؤ|لا يقل|غير أدنى)/gu,
@@ -84,7 +84,8 @@ const LEXICON = {
 /** Sens d'une phrase : hausse, baisse, absence d'effet. Les tournures négatives sont lues d'abord. */
 export function polarity(input, lang) {
   const L = LEXICON[lang] ?? LEXICON.en;
-  let text = normalizeText(input);
+  // « moindres carrés » et « least squares » nomment un calcul, pas une baisse.
+  let text = normalizeText(input).replace(/least[- ]squares?|moindres carrés|المربعات الصغرى/giu, " ");
   const none = (text.match(L.none) ?? []).length > 0;
   text = text.replace(L.none, " ");
   return { none, up: (text.match(L.up) ?? []).length > 0, down: (text.match(L.down) ?? []).length > 0 };
@@ -132,6 +133,13 @@ export function checkSentence({ text, lang, quotes, dossier, extra = [] }) {
     const same = known.filter((k) => k.value === s.value && k.group);
     if (same.length && !same.some((k) => k.group === s.group)) issues.push({ severity: "critical", code: "group-swapped", value: String(s.value) });
   }
+
+  // Un traitement ou un groupe que la preuve citée ne mentionne pas élargit la portée du résultat.
+  const cited = [...quotes, ...extra].join(" ");
+  const present = new Set(mentions(cited, "en", dossier.arms).map((m) => m.id));
+  if (dossier.arms.length >= 2 && !extra.length)
+    for (const id of new Set(mentions(text, lang, dossier.arms).map((m) => m.id)))
+      if (!present.has(id)) issues.push({ severity: "major", code: "group-added", value: dossier.arms.find((a) => a.id === id)?.names[0] ?? id });
 
   const q = quotes
     .map((x) => polarity(x, "en"))

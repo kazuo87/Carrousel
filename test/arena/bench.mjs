@@ -1,6 +1,6 @@
 /**
  * Banc d'essai de la rédaction locale : le code de production, un vrai modèle, de vraies notices.
- *   node test/arena/bench.mjs <modèle> [--fixtures | --pmids fichier.json] [--shard i/n] [--limit n] [--texts]
+ *   node test/arena/bench.mjs <modèle> [--fixtures | --set essai|reserve] [--shard i/n] [--limit n] [--texts]
  * Aucune clé, aucun service payant : le gouverneur strict refuse tout hôte qui n'est pas une source ou un téléchargement approuvé.
  */
 import fs from "node:fs";
@@ -18,6 +18,7 @@ import { classifyStudy } from "../../src/genesis/science/study.js";
 import { verifyArticle } from "../../src/genesis/science/evidence.js";
 import { copied } from "../../src/genesis/science/originality.js";
 import { PubMedClient } from "../../src/pubmed.js";
+import { seal } from "./seal.mjs";
 
 const arg = (name) => {
   const i = process.argv.indexOf(name);
@@ -41,7 +42,7 @@ if (process.argv.includes("--fixtures")) {
   const { parsePubmedXml } = await import("../../src/pubmed.js");
   records = parsePubmedXml(fs.readFileSync(new URL("../fixtures/efetch-sample.xml", import.meta.url), "utf8")).filter((r) => !/^Erratum/.test(r.title));
 } else {
-  let pmids = JSON.parse(fs.readFileSync(arg("--pmids"), "utf8"));
+  let pmids = JSON.parse(fs.readFileSync(new URL("./dossiers.json", import.meta.url), "utf8"))[arg("--set")].map((d) => d.pmid);
   const [i, n] = String(arg("--shard") ?? "0/1")
     .split("/")
     .map(Number);
@@ -51,6 +52,7 @@ if (process.argv.includes("--fixtures")) {
 }
 
 const rows = [];
+const sealed = [];
 for (const record of records) {
   const dossier = buildDossier(record);
   const calls = [];
@@ -103,6 +105,7 @@ for (const record of records) {
       const c = copied(final.map((s) => s.en).join(" "), record.abstract);
       row.copy = [c.longest, Math.round(c.share * 100) / 100];
     }
+    sealed.push({ pmid: record.pmid, title: record.title, study: dossier.study, assertions: dossier.assertions, arms: dossier.arms, rows: final, logs });
     if (process.argv.includes("--texts"))
       for (const s of final) console.log(`TEXTE ${record.pmid} ${s.slot} [${s.refs.length > 4 ? "*" : s.refs}]\n   EN ${s.en}\n   FR ${s.fr}\n   AR ${s.ar}`);
     if (process.argv.includes("--texts"))
@@ -120,6 +123,7 @@ for (const record of records) {
   console.log("LIGNE", JSON.stringify(row));
 }
 await provider.stop();
+if (!process.argv.includes("--fixtures")) seal(`${modelId}-${String(arg("--shard") ?? "0/1").replace("/", "-")}`, sealed);
 const ok = rows.filter((r) => r.complete);
 const times = rows.map((r) => r.seconds).sort((a, b) => a - b);
 console.log(

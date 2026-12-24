@@ -12,6 +12,7 @@ import { AnthropicProvider } from "./ai/anthropic.js";
 import { Archive } from "./archive.js";
 import { Atlas } from "./atlas.js";
 import { EventBus } from "./bus.js";
+import { Evolution } from "./evolution.js";
 import { CivilizationRegistry } from "./civilizations.js";
 import { MISSION_TYPES } from "./handlers.js";
 import { ZERO_TYPES } from "./handlers-zero.js";
@@ -83,6 +84,7 @@ export class Genesis {
     g.atlas = new Atlas({ db: g.db, bus: g.bus, now });
     g.strategies = new Strategies({ db: g.db, bus: g.bus, now });
     g.strategies.seed();
+    g.evolution = new Evolution({ db: g.db, strategies: g.strategies, now });
     g.treasury = new Treasury({ db: g.db, settings: g.settings, bus: g.bus, governor: g.governor, now });
     g.http = new SourceHttp({ db: g.db, bus: g.bus, fetchImpl, bases, now, gapScale });
     g.clients = createClients(g.http);
@@ -175,6 +177,7 @@ export class Genesis {
       archive,
       atlas,
       strategies,
+      evolution: this.evolution,
       images: { external: Boolean(this.images.external) },
       /** Chaîne sans facture d'API : dossier, modèle local ou fiche factuelle. */
       zero: this.governor.strict,
@@ -242,7 +245,7 @@ export class Genesis {
       return this.clients[method](value, { signal });
     }
     if (name === "ai.generate") return this.ai.call({ mission, signal, ...args[0] });
-    if (name === "strategy.propose") return this.strategies.compute();
+    if (name === "strategy.propose") return this.evolution.run();
     if (name === "image.engrave") return this.images.svg.generate(args[0]);
     if (name === "local.generate") return this.generateLocally(args[0], { mission, signal });
     if (name === "local.embed") return this.measured({ mission, task: "embed", model: this.local.embeddingModel }, () => this.local.embed(args[0], signal));

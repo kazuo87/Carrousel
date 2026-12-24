@@ -20,7 +20,7 @@ export class FakeLocal {
   async generate({ system, prompt, schema }) {
     this.calls.push({ system, prompt });
     if (this.failure) throw new LocalError(this.failure, "panne simulée");
-    const data = schema.properties.t ? this.repairOrTranslate({ system, prompt, schema }) : this.master(prompt);
+    const data = !schema.properties.title ? this.repairOrTranslate({ system, prompt, schema }) : this.master(prompt);
     return {
       data,
       model: this.model.id,
@@ -47,7 +47,7 @@ export class FakeLocal {
     return out;
   }
   repairOrTranslate({ system, prompt, schema }) {
-    const n = schema.properties.t.minItems;
+    const [field, { minItems: n }] = Object.entries(schema.properties)[0];
     const numbered = [...prompt.matchAll(/^\d+\. (.+)$/gm)].slice(-n).map((m) => m[1]);
     if (!/translate/i.test(system))
       return {
@@ -58,8 +58,8 @@ export class FakeLocal {
         ),
       };
     const lang = /Arabic/.test(system) ? "ar" : "fr";
-    if (lang === this.breakLanguage) return { t: numbered.map(() => "This sentence was not translated at all.") };
-    return { t: numbered.map((s) => translate(s.replace(/ \(Problem to avoid:.*$/, ""), lang)) };
+    if (lang === this.breakLanguage) return { [field]: numbered.map(() => "This sentence was not translated at all.") };
+    return { [field]: numbered.map((s) => translate(s.replace(/ \(Problem to avoid:.*$/, ""), lang)) };
   }
   async embed(texts) {
     // « ok » : tout proche de tout. « faibles » : les phrases rédigées s'écartent des preuves.

@@ -1,0 +1,135 @@
+{
+ "note": "PMID seulement : les résumés sont relus à la source. Réglages sur « essai », mesure finale sur « reserve ».",
+ "essai": [
+  {
+   "pmid": "42919002",
+   "topic": "pharmaceutique"
+  },
+  {
+   "pmid": "43072173",
+   "topic": "peptides"
+  },
+  {
+   "pmid": "42914950",
+   "topic": "nouveaux-medicaments"
+  },
+  {
+   "pmid": "43065277",
+   "topic": "biosimilaires"
+  },
+  {
+   "pmid": "42919392",
+   "topic": "biologiques"
+  },
+  {
+   "pmid": "42913354",
+   "topic": "essais-cliniques"
+  },
+  {
+   "pmid": "43073003",
+   "topic": "therapie-genique-arn"
+  },
+  {
+   "pmid": "42919804",
+   "topic": "antimicrobiens"
+  }
+ ],
+ "reserve": [
+  {
+   "pmid": "42919155",
+   "topic": "pharmaceutique"
+  },
+  {
+   "pmid": "42919823",
+   "topic": "pharmaceutique"
+  },
+  {
+   "pmid": "42920388",
+   "topic": "pharmaceutique"
+  },
+  {
+   "pmid": "43072348",
+   "topic": "peptides"
+  },
+  {
+   "pmid": "42919804",
+   "topic": "peptides"
+  },
+  {
+   "pmid": "42920001",
+   "topic": "peptides"
+  },
+  {
+   "pmid": "43072348",
+   "topic": "nouveaux-medicaments"
+  },
+  {
+   "pmid": "43065287",
+   "topic": "nouveaux-medicaments"
+  },
+  {
+   "pmid": "43069874",
+   "topic": "nouveaux-medicaments"
+  },
+  {
+   "pmid": "43018881",
+   "topic": "biosimilaires"
+  },
+  {
+   "pmid": "43033548",
+   "topic": "biosimilaires"
+  },
+  {
+   "pmid": "42861485",
+   "topic": "biosimilaires"
+  },
+  {
+   "pmid": "42918419",
+   "topic": "biologiques"
+  },
+  {
+   "pmid": "42914698",
+   "topic": "biologiques"
+  },
+  {
+   "pmid": "42919676",
+   "topic": "biologiques"
+  },
+  {
+   "pmid": "43071416",
+   "topic": "essais-cliniques"
+  },
+  {
+   "pmid": "42912669",
+   "topic": "essais-cliniques"
+  },
+  {
+   "pmid": "42912700",
+   "topic": "essais-cliniques"
+  },
+  {
+   "pmid": "42917241",
+   "topic": "therapie-genique-arn"
+  },
+  {
+   "pmid": "42920299",
+   "topic": "therapie-genique-arn"
+  },
+  {
+   "pmid": "43070157",
+   "topic": "therapie-genique-arn"
+  },
+  {
+   "pmid": "42920050",
+   "topic": "antimicrobiens"
+  },
+  {
+   "pmid": "43071570",
+   "topic": "antimicrobiens"
+  },
+  {
+   "pmid": "43072478",
+   "topic": "antimicrobiens"
+  }
+ ]
+}

@@ -731,8 +731,14 @@ export const MISSION_TYPES = [
       return ctx.use("strategy.propose");
     },
     commit(ctx, r) {
+      ctx.evolution.save(r);
       const saved = r.params ? ctx.strategies.save(r) : null;
-      ctx.decide({ kind: "strategy", subject: saved ? `ranking-v${saved.version}` : "ranking", outcome: r.status, reasons: r });
+      ctx.decide({
+        kind: "strategy",
+        subject: saved ? `ranking-v${saved.version}` : "ranking",
+        outcome: r.status,
+        reasons: { generation: r.generation, trials: r.trials.length, rules: r.rulesVersion, metrics: r.metrics ?? null },
+      });
     },
   },
   {

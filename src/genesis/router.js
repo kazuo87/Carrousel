@@ -294,7 +294,7 @@ export function createGenesisRouter(g) {
       return r.ok ? ok({ ...r, ...localState() }) : { status: 409, body: r };
     },
     "POST /api/resources/scan": () => ok(g.engine.create({ type: "council.resources", dedupeKey: "resources" })),
-    "GET /api/experiments": () => ok({ experiments: g.strategies.experiments?.() ?? [] }),
+    "GET /api/experiments": () => ok({ experiments: g.evolution.list() }),
     "GET /api/settings": () => ok({ settings: g.settings.all(), models: MODELS }),
     "PATCH /api/settings": (_q, _p, body) => {
       const r = g.settings.update(body, g.now());

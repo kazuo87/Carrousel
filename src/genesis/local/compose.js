@@ -1,11 +1,11 @@
 /** Enchaînement de la rédaction locale, indépendant du moteur de missions : le banc d'essai exécute le même code. */
-import { assembleContent, complete, failing, flatten, judge, masterRequest, repairRequest, translationRequest } from "./writer.js";
+import { assembleContent, complete, dedupe, failing, flatten, judge, masterRequest, repairRequest, translationRequest } from "./writer.js";
 
 /** Article maître : génération, contrôle, une seule réécriture des phrases fautives. */
 export async function writeMaster(dossier, generate, options = {}) {
   const log = [];
   const r = await generate({ ...masterRequest(dossier), ...options, task: "master" });
-  let rows = flatten(r.data, dossier).map((s) => ({ ...s, issues: failing(judge({ ...s, lang: "en", dossier })) }));
+  let rows = dedupe(flatten(r.data, dossier)).map((s) => ({ ...s, issues: failing(judge({ ...s, lang: "en", dossier })) }));
   const bad = rows.filter((s) => s.issues.length);
   if (bad.length) {
     bad.forEach((s) => log.push({ lang: "en", slot: s.slot, stage: "first", text: s.text, issues: s.issues }));
@@ -19,9 +19,12 @@ export async function writeMaster(dossier, generate, options = {}) {
   }
   const dropped = rows.filter((s) => s.issues.length);
   dropped.forEach((s) => log.push({ lang: "en", slot: s.slot, stage: "dropped", text: s.text, issues: s.issues }));
-  rows = rows.filter((s) => !s.issues.length).map(({ slot, text, refs }) => ({ slot, refs, en: text }));
+  rows = dedupe(rows.filter((s) => !s.issues.length)).map(({ slot, text, refs }) => ({ slot, refs, en: text }));
   return { rows, log, written: rows.length + dropped.length, model: r.model, digest: r.digest };
 }
+
+/** La réponse ne contient qu'une liste, sous le nom de la langue. */
+const list = (r) => Object.values(r.data ?? {}).find(Array.isArray) ?? [];
 
 /** Version d'une langue. Une phrase qui échoue deux fois est retirée partout : les langues restent parallèles. */
 export async function translateRows(rows, lang, dossier, generate, options = {}) {
@@ -37,7 +40,7 @@ export async function translateRows(rows, lang, dossier, generate, options = {})
   });
   const out = rows.map((s, i) => ({
     ...s,
-    [lang]: String(r.data.t?.[i] ?? "")
+    [lang]: String(list(r)[i] ?? "")
       .replace(/\s+/g, " ")
       .trim(),
   }));
@@ -54,7 +57,7 @@ export async function translateRows(rows, lang, dossier, generate, options = {})
       task: `repair-${lang}`,
     });
     bad.forEach(({ s }, i) => {
-      const t = String(fixed.data.t?.[i] ?? "")
+      const t = String(list(fixed)[i] ?? "")
         .replace(/\s+/g, " ")
         .trim();
       if (t) s[lang] = t;

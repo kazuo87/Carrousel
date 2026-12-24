@@ -356,7 +356,7 @@ test("apprentissage encadré : proposition mesurée, jamais active sans accord, 
   const w = await openWorld({ settings: { onlineEnrichment: false } });
   for (let i = 0; i < 12; i++) await w.cycle();
   const { articles } = w.g.archive.articles();
-  assert.equal(w.g.strategies.compute().status, "insufficient");
+  assert.equal(w.g.strategies.fromSignals().status, "insufficient");
   articles.forEach((a, i) =>
     w.g.db.run(
       "INSERT INTO feedback (article_id, kind, at) VALUES (?, ?, ?)",

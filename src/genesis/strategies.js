@@ -116,8 +116,8 @@ export class Strategies {
       .filter((s) => s.criteria);
   }
 
-  /** Cherche une pondération qui sépare mieux les articles jugés utiles des autres, sans s'éloigner de plus de 10 points. Calcul seul, rien n'est écrit. */
-  compute({ minSignals = 8 } = {}) {
+  /** Pondération suggérée par les retours : elle sépare mieux les articles jugés utiles des autres. Une hypothèse, pas une décision. */
+  fromSignals({ minSignals = 8 } = {}) {
     const current = this.active();
     const signals = this.signals();
     const good = signals.filter((s) => s.good);
@@ -134,22 +134,18 @@ export class Strategies {
     const sum = Object.values(raw).reduce((a, b) => a + b, 0);
     const weights = Object.fromEntries(CRITERIA.map((c) => [c, Math.round((raw[c] / sum) * 1000) / 1000]));
     if (CRITERIA.every((c) => Math.abs(weights[c] - current.params.weights[c]) < 0.005)) return { status: "unchanged", signals: signals.length };
-    const params = { weights, thresholds: current.params.thresholds };
-    const metrics = evaluate(rankWith(params));
-    const baseline = evaluate(rankWith(current.params));
-    const better = metrics.ndcgAt5 >= baseline.ndcgAt5 - 0.005 && metrics.precisionAt5 >= baseline.precisionAt5 && metrics.recall >= baseline.recall - 0.02;
-    return { status: better ? "candidate" : "rejected", params, metrics, baseline, signals: signals.length };
+    return { status: "hypothesis", weights, signals: signals.length };
   }
 
   /** Enregistre une proposition évaluée. Elle reste inactive. */
-  save({ status, params, metrics, baseline, signals }) {
+  save({ status, params, metrics, previous, signals, generation }) {
     const version = this.db.get("SELECT max(version) v FROM strategies WHERE kind = 'ranking'").v + 1;
     const { lastInsertRowid } = this.db.run(
       "INSERT INTO strategies (kind, version, params, status, rationale, metrics, created_by, created_at) VALUES ('ranking', ?, ?, ?, ?, ?, 'mnemosyne.assessor', ?)",
       version,
       json.text(params),
       status,
-      json.text({ signals, baseline }),
+      json.text({ signals, generation, baseline: previous }),
       json.text(metrics),
       this.now().toISOString(),
     );

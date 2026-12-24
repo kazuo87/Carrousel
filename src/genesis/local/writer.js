@@ -8,11 +8,12 @@
  */
 import { checkSentence } from "../science/context.js";
 import { COPY_LIMIT, copied } from "../science/originality.js";
+import { checkTerms, termsFor } from "../science/glossary.js";
 import { extractNumbers } from "../science/numbers.js";
 import { drugKey } from "../science/entities.js";
 import { limitationNotes, studyLine } from "../science/factsheet.js";
 
-export const PROMPT_VERSION = 1;
+export const PROMPT_VERSION = 2;
 const SECTIONS = ["context", "methods", "results", "meaning"];
 export const HEADINGS = {
   context: { fr: "Le contexte", en: "Background", ar: "السياق" },
@@ -74,16 +75,42 @@ Rules:
 - Keep every number, unit and comparison. ${lang === "fr" ? "Use a decimal comma (14,2 %)." : "Use Western digits (0-9) and a decimal point."}
 - Keep drug names, gene names and acronyms ${lang === "ar" ? "in Latin letters, exactly as written" : "unchanged, except the usual French spelling of drug names"}.
 - Keep the same certainty and the same direction (increase, decrease, no difference).
-- Write natural, complete ${LANGUAGE[lang]} sentences.`;
+- Write natural, complete ${LANGUAGE[lang]} sentences. Never leave a sentence in English.`;
 }
+const FIELD = { fr: "french", ar: "arabic", en: "english" };
+/** Le champ porte le nom de la langue : c'est, pour un petit modèle, le rappel le plus efficace. */
+const sheetOf = (lang, n) => ({
+  type: "object",
+  properties: { [FIELD[lang]]: listOf({ type: "string" }, n, n) },
+  required: [FIELD[lang]],
+  additionalProperties: false,
+});
+const imposed = (sentences, lang) => {
+  const terms = termsFor(sentences, lang);
+  return terms.length ? `\nUse these terms: ${terms.join("; ")}.` : "";
+};
 
 export function translationRequest(sentences, lang) {
   return {
     system: translationSystem(lang),
-    prompt: `Translate these ${sentences.length} sentences into ${LANGUAGE[lang]}:\n${sentences.map((s, i) => `${i + 1}. ${s}`).join("\n")}`,
-    schema: { type: "object", properties: { t: listOf({ type: "string" }, sentences.length, sentences.length) }, required: ["t"], additionalProperties: false },
+    prompt: `Translate these ${sentences.length} sentences from English into ${LANGUAGE[lang]}.${imposed(sentences, lang)}\n${sentences.map((s, i) => `${i + 1}. ${s}`).join("\n")}\nAnswer in ${LANGUAGE[lang]} only.`,
+    schema: sheetOf(lang, sentences.length),
     maxTokens: Math.min(3000, 220 + sentences.length * (lang === "ar" ? 170 : 120)),
   };
+}
+
+/** Phrases redites sous une autre rubrique : un article ne se répète pas. */
+export function dedupe(rows) {
+  const kept = [];
+  for (const r of rows) {
+    if (
+      !["title", "dek"].includes(r.slot) &&
+      kept.some((k) => !["title", "dek"].includes(k.slot) && Math.max(copied(r.text, k.text).share, copied(k.text, r.text).share) > 0.7)
+    )
+      continue;
+    kept.push(r);
+  }
+  return kept;
 }
 
 /** Met à plat l'article maître : chaque phrase garde sa rubrique et ses références. */
@@ -113,18 +140,38 @@ export function rightLanguage(text, lang) {
   return lang === "fr" ? fr >= en : en >= fr;
 }
 
+/** Un titre est court : on le compare à l'original plutôt que de compter ses mots-outils. */
+function titleLanguage(text, lang, master) {
+  if (lang === "ar") return (text.match(/[\u0600-\u06ff]/g) ?? []).length >= 8;
+  if (lang === "fr" && master)
+    return (
+      !(ENGLISH_ONLY.test(text) && !/\b(?:de|du|des|le|la|les|chez|dans|et|en|contre|pour|avec|une?)\b/i.test(text)) &&
+      text.toLowerCase() !== master.toLowerCase()
+    );
+  return true;
+}
+const ENGLISH_ONLY = /\b(?:the|of|and|in|with|for|versus|study|trial|from|among|after)\b/i;
+
 /** Tout ce qui peut disqualifier une phrase, dans sa langue, face à ses preuves et à la phrase maître. */
 export function judge({ text, lang, refs, slot, dossier, master = null }) {
   const quotes = dossier.assertions.filter((a) => refs.includes(a.id)).map((a) => a.quote);
   const issues = checkSentence({ text, lang, quotes, dossier, extra: ["title", "dek"].includes(slot) ? [dossier.source.title] : [] }).filter(
     (i) => !(["title", "dek"].includes(slot) && ["direction-reversed", "null-as-effect", "effect-as-null"].includes(i.code)),
   );
-  if (!rightLanguage(text, lang) && slot !== "title") issues.push({ severity: "critical", code: "wrong-language" });
+  if (slot === "title" ? !titleLanguage(text, lang, master) : !rightLanguage(text, lang)) issues.push({ severity: "critical", code: "wrong-language" });
   if (slot !== "title" && text.split(/\s+/).length < 4) issues.push({ severity: "major", code: "fragment" });
   if (lang === "en" && quotes.length) {
     const { longest } = copied(text, quotes.join(" "));
     if (longest >= COPY_LIMIT) issues.push({ severity: "major", code: "copied", value: String(longest) });
   }
+  issues.push(
+    ...checkTerms({
+      text,
+      lang,
+      reference: master ?? [...quotes, ["title", "dek"].includes(slot) ? dossier.source.title : ""].join(" "),
+      translation: Boolean(master),
+    }),
+  );
   if (master) {
     // Fidélité entre langues : mêmes valeurs, mêmes molécules.
     const values = (t, l) =>
@@ -163,7 +210,10 @@ export function repairRequest(items, dossier, lang) {
       "null-as-effect": "the evidence says there was no difference",
       "effect-as-null": "the evidence reports a difference",
       "causal-language": "the study is observational: write 'associated with'",
-      copied: "too close to the evidence: rephrase",
+      copied: "too close to the evidence: change the order of ideas and the verbs, keep names and numbers",
+      "group-added": `the cited evidence says nothing about ${i.value}`,
+      "term-added": `"${i.value}" is not what the evidence says`,
+      "term-lost": `write ${i.value}`,
       "wrong-language": `not written in ${LANGUAGE[lang]}`,
       "number-lost": `these numbers are missing: ${i.value}`,
       "drug-missing": `the drug ${i.value} must be named`,
@@ -186,8 +236,11 @@ export function repairRequest(items, dossier, lang) {
   }
   return {
     system: translationSystem(lang),
-    prompt: `Translate these ${items.length} sentences into ${LANGUAGE[lang]}. A first attempt had the problem shown.\n${items.map((x, i) => `${i + 1}. ${x.master} (Problem to avoid: ${x.issues.map(why).join("; ")})`).join("\n")}`,
-    schema: { type: "object", properties: { t: listOf({ type: "string" }, items.length, items.length) }, required: ["t"], additionalProperties: false },
+    prompt: `Translate these ${items.length} sentences from English into ${LANGUAGE[lang]}. A first attempt had the problem shown.${imposed(
+      items.map((x) => x.master),
+      lang,
+    )}\n${items.map((x, i) => `${i + 1}. ${x.master} (Problem to avoid: ${x.issues.map(why).join("; ")})`).join("\n")}\nAnswer in ${LANGUAGE[lang]} only.`,
+    schema: sheetOf(lang, items.length),
     maxTokens: 220 + items.length * (lang === "ar" ? 190 : 130),
   };
 }
