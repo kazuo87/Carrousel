@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import { json } from "../db/database.js";
 import { BudgetError } from "./treasury.js";
 import { publicErrorMessage } from "../api/redact.js";
+import { newMeter, run as metered } from "./meter.js";
 
 export const TRANSITIONS = {
   QUEUED: ["RUNNING", "PAUSED", "CANCELLED"],
@@ -62,7 +63,20 @@ export class MissionEngine {
   /* ---------------------------------------------- Création ---------------------------------------------- */
 
   /** Crée une mission. Une mission active portant la même clé est renvoyée telle quelle : pas de double exécution. */
-  create({ type, inputs = {}, cycleId = null, parent = null, objective, priority, dedupeKey = null, budgetUsd, notBefore = null, civilizationId, agentId }) {
+  create({
+    type,
+    inputs = {},
+    deadlineMs,
+    cycleId = null,
+    parent = null,
+    objective,
+    priority,
+    dedupeKey = null,
+    budgetUsd,
+    notBefore = null,
+    civilizationId,
+    agentId,
+  }) {
     const def = this.types.get(type);
     if (!def) throw new Error(`type de mission inconnu : ${type}`);
     const civilization = civilizationId ?? def.civilization;
@@ -87,7 +101,7 @@ export class MissionEngine {
         json.text(def.sources ?? []),
         json.text((def.validate ?? []).map((v) => v.name)),
         budgetUsd ?? def.budgetUsd ?? 0,
-        def.deadlineMs ?? 60_000,
+        deadlineMs ?? def.deadlineMs ?? 60_000,
         priority ?? def.priority ?? 5,
         def.maxAttempts ?? 3,
         dedupeKey,
@@ -184,11 +198,15 @@ export class MissionEngine {
   }
 
   claim(at) {
+    // Le modèle local ne sert qu'une demande à la fois : une seconde mission attendrait en consommant son délai.
+    const busy = [...this.running.values()].some((s) => s.local);
+    const locals = busy ? [...this.types.values()].filter((t) => t.local).map((t) => t.type) : [];
     return this.db.tx(() => {
       const row = this.db.get(
         `SELECT m.* FROM missions m JOIN civilizations c ON c.id = m.civilization_id WHERE m.state = 'QUEUED' AND c.status = 'active'
-         AND (m.not_before IS NULL OR m.not_before <= ?) ORDER BY m.priority DESC, m.created_at, m.rowid LIMIT 1`,
+         AND (m.not_before IS NULL OR m.not_before <= ?) ${locals.length ? `AND m.type NOT IN (${locals.map(() => "?").join()})` : ""} ORDER BY m.priority DESC, m.created_at, m.rowid LIMIT 1`,
         at,
+        ...locals,
       );
       if (!row) return null;
       const attempt = row.attempts + 1;
@@ -202,7 +220,7 @@ export class MissionEngine {
       });
       this.db.run("INSERT INTO mission_attempts (mission_id, attempt, started_at) VALUES (?, ?, ?)", row.id, attempt, at);
       const mission = this.hydrate({ ...row, attempts: attempt, state: "RUNNING" });
-      this.running.set(mission.id, { controller: new AbortController() });
+      this.running.set(mission.id, { controller: new AbortController(), local: Boolean(this.types.get(mission.type)?.local) });
       return mission;
     });
   }
@@ -212,7 +230,12 @@ export class MissionEngine {
     const slot = this.running.get(mission.id);
     const deadline = AbortSignal.timeout(mission.deadlineMs);
     const signal = AbortSignal.any([slot.controller.signal, deadline]);
-    const finish = (outcome, error = null) =>
+    const meter = newMeter();
+    const started = performance.now();
+    // Le temps processeur du moteur n'est attribuable à une mission que si elle est seule.
+    const cpu = this.running.size === 1 ? process.cpuUsage() : null;
+    let acting = null;
+    const finish = (outcome, error = null) => {
       this.db.run(
         "UPDATE mission_attempts SET finished_at = ?, outcome = ?, error = ?, cost_usd = (SELECT coalesce(sum(cost_usd), 0) FROM ai_calls WHERE mission_id = ? AND at >= started_at) WHERE mission_id = ? AND attempt = ?",
         this.now().toISOString(),
@@ -222,12 +245,25 @@ export class MissionEngine {
         mission.id,
         mission.attempts,
       );
+      const used = cpu && this.running.size === 1 ? process.cpuUsage(cpu) : null;
+      this.onAttempt?.({
+        mission,
+        type,
+        outcome,
+        error,
+        meter,
+        agentId: acting?.agentId ?? mission.agentId,
+        durationMs: performance.now() - started,
+        cpuMs: used ? (used.user + used.system) / 1000 : null,
+      });
+    };
     try {
       if (!type) throw new PermanentError(`type de mission inconnu : ${mission.type}`);
       const ctx = this.contextFor(mission, type, signal);
+      acting = ctx;
       const aborted = new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
       aborted.catch(() => {});
-      const result = await Promise.race([type.run(ctx), aborted]);
+      const result = await Promise.race([metered(meter, () => type.run(ctx)), aborted]);
       signal.throwIfAborted();
       this.db.tx(() => {
         this.transition(mission.id, "VALIDATING");

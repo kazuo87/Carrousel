@@ -13,9 +13,11 @@ export class AiError extends Error {
 
 export class AnthropicProvider {
   id = "anthropic";
+  billing = "metered";
   models = MODELS;
 
-  constructor({ client = null, timeoutMs = 120_000 } = {}) {
+  constructor({ client = null, timeoutMs = 120_000, fetchImpl = undefined } = {}) {
+    this.fetchImpl = fetchImpl;
     this.injected = client;
     this.timeoutMs = timeoutMs;
     this.client = client;
@@ -25,7 +27,7 @@ export class AnthropicProvider {
   setKey(apiKey) {
     if (this.injected) return;
     // Une seule tentative par requête : le moteur de missions gère les reprises et compte chaque dépense.
-    this.client = apiKey ? new Anthropic({ apiKey, timeout: this.timeoutMs, maxRetries: 0 }) : null;
+    this.client = apiKey ? new Anthropic({ apiKey, timeout: this.timeoutMs, maxRetries: 0, ...(this.fetchImpl ? { fetch: this.fetchImpl } : {}) }) : null;
     this.fallbacks = true;
   }
 

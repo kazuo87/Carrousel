@@ -162,14 +162,78 @@ export class Archive {
 
   /** Cycles en cours et articles en attente de revue : ils occupent une place tant qu'ils ne sont pas tranchés. */
   committedToday(topicId, exceptCycle = null) {
-    const active = this.db.get(
+    const review = this.db.get("SELECT count(*) n FROM articles WHERE topic_id = ? AND status = 'review' AND day_key = ?", topicId, this.today()).n;
+    return this.activeCycles(topicId, exceptCycle) + review;
+  }
+
+  activeCycles(topicId, exceptCycle = null) {
+    return this.db.get(
       `SELECT count(DISTINCT cycle_id) n FROM missions WHERE state IN ('QUEUED','RUNNING','VALIDATING','RETRYING','PAUSED') AND cycle_id IS NOT ? AND json_extract(inputs, '$.topicId') = ?
-       AND type IN ('discovery.harvest','discovery.rank','veritas.screen','scriptoria.canonical','veritas.claims','scriptoria.write','veritas.verify','visualis.illustrate','council.publish')`,
+       AND type IN ('discovery.harvest','discovery.rank','veritas.screen','scriptoria.canonical','veritas.claims','scriptoria.write','veritas.verify','veritas.dossier','scriptoria.master','scriptoria.translate','scriptoria.sheet','veritas.fidelity','veritas.semantic','visualis.illustrate','council.publish') AND json_extract(inputs, '$.collectOnly') IS NULL`,
       exceptCycle,
       topicId,
     ).n;
-    const review = this.db.get("SELECT count(*) n FROM articles WHERE topic_id = ? AND status = 'review' AND day_key = ?", topicId, this.today()).n;
-    return active + review;
+  }
+
+  /** Capacité de rédaction d'un sujet, indépendante de la publication. */
+  capacity(topicId, exceptCycle = null) {
+    const day = this.today();
+    if (this.settings.get("autoPublish")) {
+      const cap = this.settings.get("maxPerTopicPerDay");
+      const used = this.publishedToday(topicId) + this.committedToday(topicId, exceptCycle);
+      return { used, cap, open: used < cap, reason: "quota" };
+    }
+    const cap = this.settings.get("productionPerTopicPerDay");
+    const written = this.db.get("SELECT count(*) n FROM articles WHERE topic_id = ? AND day_key = ? AND origin = 'genesis'", topicId, day).n;
+    const used = written + this.activeCycles(topicId, exceptCycle);
+    return { used, cap, open: used < cap, reason: "quota" };
+  }
+
+  /** Contre-pression : inutile de rédiger ce que personne ne pourra relire, ou plus vite que le modèle ne l'écrit. */
+  pressure() {
+    const backlog = this.db.get("SELECT count(*) n FROM articles WHERE status = 'review'").n;
+    if (!this.settings.get("autoPublish") && backlog >= this.settings.get("maxReviewBacklog")) return "backlog";
+    const writing = this.db.get(
+      "SELECT count(*) n FROM missions WHERE type IN ('scriptoria.master','scriptoria.translate') AND state IN ('QUEUED','RUNNING','RETRYING','PAUSED')",
+    ).n;
+    return writing >= 3 ? "busy" : null;
+  }
+
+  /** De la notice collectée à l'article publié, sur toute la base. */
+  funnel() {
+    const n = (sql, ...p) => this.db.get(sql, ...p).n ?? 0;
+    const status = Object.fromEntries(this.db.all("SELECT status, count(*) n FROM articles GROUP BY status").map((r) => [r.status, r.n]));
+    return {
+      collected: n("SELECT count(*) n FROM publications"),
+      candidates: n("SELECT count(*) n FROM candidates"),
+      rejected: n("SELECT count(DISTINCT subject) n FROM decisions WHERE kind = 'ranking' AND outcome <> 'accepted'"),
+      duplicates: n(
+        "SELECT count(DISTINCT subject) n FROM decisions WHERE outcome IN ('duplicate','already-used') OR (kind = 'ranking' AND json_extract(reasons, '$.criteria.novelty.score') = 0)",
+      ),
+      written: Object.values(status).reduce((a, b) => a + b, 0),
+      ready: n("SELECT count(*) n FROM articles WHERE status = 'review' AND gate IN ('ready','factsheet')"),
+      doubtful: n("SELECT count(*) n FROM articles WHERE status = 'review' AND (gate IS NULL OR gate NOT IN ('ready','factsheet'))"),
+      published: status.published ?? 0,
+      withdrawn: status.withdrawn ?? 0,
+      retracted: status.retracted ?? 0,
+      vetoes: this.db.all("SELECT outcome, count(*) n FROM decisions WHERE kind = 'verification' GROUP BY outcome ORDER BY n DESC"),
+      minutesPerArticle: this.db.get(
+        "SELECT avg(ms) / 60000.0 v FROM (SELECT sum(o.duration_ms) ms FROM operations o JOIN articles a ON a.pmid = substr(o.source, 6) WHERE o.source LIKE 'PMID:%' GROUP BY a.id)",
+      ).v,
+    };
+  }
+
+  production() {
+    const day = this.today();
+    const n = (sql, ...p) => this.db.get(sql, ...p).n;
+    return {
+      perTopic: this.settings.get("productionPerTopicPerDay"),
+      writtenToday: n("SELECT count(*) n FROM articles WHERE day_key = ? AND origin = 'genesis'", day),
+      localToday: n("SELECT count(*) n FROM articles WHERE day_key = ? AND mode = 'local'", day),
+      backlog: n("SELECT count(*) n FROM articles WHERE status = 'review'"),
+      maxBacklog: this.settings.get("maxReviewBacklog"),
+      autoPublish: this.settings.get("autoPublish"),
+    };
   }
 
   quota() {
@@ -182,19 +246,20 @@ export class Archive {
       timeZone: this.settings.get("timeZone"),
       counts,
       publishedToday: Object.values(counts).reduce((a, b) => a + b, 0),
-      maxToday: perTopicPerDay ? perTopicPerDay * this.topics().length : null,
-      remainingToday: perTopicPerDay ? Object.values(counts).reduce((n, c) => n + Math.max(0, perTopicPerDay - c), 0) : null,
+      maxToday: perTopicPerDay * this.topics().length,
+      remainingToday: Object.values(counts).reduce((n, c) => n + Math.max(0, perTopicPerDay - c), 0),
+      production: this.production(),
     };
   }
 
   /* ---------------------------------------------- Articles ---------------------------------------------- */
 
-  saveArticle(article, { status, verdict, score, claims = [] }) {
+  saveArticle(article, { status, verdict, score, claims = [], gate = null }) {
     const at = this.now().toISOString();
     const day = this.today();
     const src = article.source;
     this.db.run(
-      `INSERT INTO articles (id, pmid, doi, title_key, topic_id, created_at, day_key, status, generator, origin, score, verdict, image_file, body) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'genesis', ?, ?, ?, ?)`,
+      `INSERT INTO articles (id, pmid, doi, title_key, topic_id, created_at, day_key, status, generator, origin, score, verdict, image_file, body, gate, mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'genesis', ?, ?, ?, ?, ?, ?)`,
       article.id,
       src.pmid,
       src.doi?.toLowerCase() || null,
@@ -208,6 +273,8 @@ export class Archive {
       verdict,
       article.image?.file ?? null,
       json.text(article),
+      gate,
+      article.mode ?? null,
     );
     this.db.run("INSERT INTO articles_fts (id, title, body) VALUES (?, ?, ?)", article.id, searchTitle(article), searchBody(article));
     claims.forEach((c, i) =>
@@ -237,7 +304,7 @@ export class Archive {
       if (!["review", "withdrawn"].includes(row.status)) return { ok: false, error: "état incompatible" };
       const cap = this.settings.get("maxPerTopicPerDay");
       const counted = this.db.get("SELECT 1 ok FROM publication_ledger WHERE article_id = ?", id);
-      if (!counted && cap > 0 && this.publishedToday(row.topic_id) >= cap) return { ok: false, error: "quota" };
+      if (!counted && this.publishedToday(row.topic_id) >= cap) return { ok: false, error: "quota" };
       this.db.run("UPDATE articles SET status = 'published' WHERE id = ?", id);
       this.db.run(
         "INSERT OR IGNORE INTO publication_ledger (day_key, topic_id, article_id, at) VALUES (?, ?, ?, ?)",

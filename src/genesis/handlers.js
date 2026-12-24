@@ -73,20 +73,22 @@ export const MISSION_TYPES = [
     async run(ctx) {
       const tried = new Set(ctx.inputs.tried ?? []);
       const topics = ctx.archive.topics();
-      const cap = ctx.settings.get("maxPerTopicPerDay");
       if (!topics.length) return { topicId: null, reason: "no-topic" };
       const start = (ctx.kv("topicCursor") ?? 0) % topics.length;
       const order = topics.map((_, i) => topics[(start + i) % topics.length]);
       const full = [];
+      const pressure = ctx.archive.pressure();
       for (const t of order) {
         if (tried.has(t.id)) continue;
-        const used = ctx.archive.publishedToday(t.id) + ctx.archive.committedToday(t.id, ctx.mission.cycleId);
-        if (cap > 0 && used >= cap) {
+        const { used, cap, open } = ctx.archive.capacity(t.id, ctx.mission.cycleId);
+        if (!open) {
           full.push(t.id);
           continue;
         }
-        return { topicId: t.id, used, cap, full };
+        return pressure ? { topicId: t.id, collectOnly: true, reason: pressure, used, cap, full } : { topicId: t.id, used, cap, full };
       }
+      // Plus de place pour rédiger : la collecte continue, les candidats attendent dans la réserve.
+      if (!tried.size) return { topicId: order[0].id, collectOnly: true, reason: "quota", full };
       return { topicId: null, reason: full.length + tried.size >= topics.length && full.length ? "quota" : "nothing-new", full };
     },
     commit(ctx, r) {
@@ -98,12 +100,20 @@ export const MISSION_TYPES = [
         kind: "planning",
         subject: r.topicId ?? "-",
         topicId: r.topicId,
-        outcome: r.topicId ? "selected" : r.reason,
-        reasons: { used: r.used, cap: r.cap, full: r.full },
+        outcome: r.topicId && !r.collectOnly ? "selected" : r.reason,
+        reasons: { used: r.used, cap: r.cap, full: r.full, collectOnly: Boolean(r.collectOnly) },
       });
     },
     next: (ctx, r) =>
-      r.topicId ? [{ type: "discovery.harvest", inputs: { topicId: r.topicId, tried: ctx.inputs.tried ?? [] }, dedupeKey: `harvest:${r.topicId}` }] : [],
+      r.topicId
+        ? [
+            {
+              type: "discovery.harvest",
+              inputs: { topicId: r.topicId, tried: ctx.inputs.tried ?? [], ...(r.collectOnly ? { collectOnly: true } : {}) },
+              dedupeKey: `harvest:${r.topicId}`,
+            },
+          ]
+        : [],
   },
   {
     type: "discovery.harvest",
@@ -130,8 +140,8 @@ export const MISSION_TYPES = [
       for (const id of r.missing) ctx.archive.markSeen({ pmid: id }); // chapitre ou notice retirée
       ctx.emit("discovery.harvested", { count: r.pmids.length, topicId: ctx.inputs.topicId });
     },
-    next: (ctx, r) => [{ type: "discovery.rank", inputs: { topicId: ctx.inputs.topicId, tried: ctx.inputs.tried, pmids: r.pmids } }],
-    onFailed: (ctx) => [{ type: "discovery.rank", inputs: { topicId: ctx.inputs.topicId, tried: ctx.inputs.tried, pmids: [] } }],
+    next: (ctx, r) => [{ type: "discovery.rank", inputs: { ...ctx.inputs, pmids: r.pmids } }],
+    onFailed: (ctx) => [{ type: "discovery.rank", inputs: { ...ctx.inputs, pmids: [] } }],
   },
   {
     type: "discovery.rank",
@@ -191,9 +201,11 @@ export const MISSION_TYPES = [
       }
     },
     next: (ctx, r) =>
-      r.accepted.length
-        ? [{ type: "veritas.screen", inputs: { topicId: ctx.inputs.topicId, tried: ctx.inputs.tried, shortlist: r.accepted.map((a) => a.pmid) } }]
-        : nextTopic(ctx),
+      ctx.inputs.collectOnly
+        ? []
+        : r.accepted.length
+          ? [{ type: "veritas.screen", inputs: { topicId: ctx.inputs.topicId, tried: ctx.inputs.tried, shortlist: r.accepted.map((a) => a.pmid) } }]
+          : nextTopic(ctx),
   },
   {
     type: "veritas.screen",
@@ -238,7 +250,8 @@ export const MISSION_TYPES = [
       if (!r.pmid) return nextTopic(ctx);
       const inputs = { topicId: ctx.inputs.topicId, pmid: r.pmid };
       return [
-        { type: "scriptoria.canonical", inputs, dedupeKey: `write:${r.pmid}` },
+        // Politique stricte : chaîne locale. La chaîne historique reste disponible quand le nuage est autorisé.
+        { type: ctx.zero ? "veritas.dossier" : "scriptoria.canonical", inputs, dedupeKey: `write:${r.pmid}` },
         { type: "molecularis.extract", inputs, dedupeKey: `extract:${r.pmid}` },
         { type: "clinica.examine", inputs, dedupeKey: `examine:${r.pmid}` },
       ];
@@ -633,37 +646,59 @@ export const MISSION_TYPES = [
     objective: (i) => `Statuer sur la publication de PMID ${i.pmid}`,
     async run(ctx) {
       const { topicId, pmid } = ctx.inputs;
-      const verification = ctx.resultOf(ctx.inputs.verification);
+      const verification = ctx.resultOf(ctx.inputs.verification ?? ctx.inputs.draft);
       const review = ctx.inputs.review ? ctx.resultOf(ctx.inputs.review) : null;
       const issues = [...verification.issues, ...(review?.issues ?? [])];
       const verdict = issues.some((i) => i.severity === "critical") ? "blocked" : verification.verdict;
-      const status = verdict === "blocked" ? "review" : "published";
-      const cap = ctx.settings.get("maxPerTopicPerDay");
-      if (status === "published" && cap > 0 && ctx.archive.publishedToday(topicId) >= cap)
+      const semantic = ctx.inputs.semantic && ctx.inputs.semantic !== "unavailable" ? ctx.resultOf(ctx.inputs.semantic) : null;
+      const dossier = ctx.inputs.dossier ? ctx.resultOf(ctx.inputs.dossier).dossier : null;
+      const gate =
+        verdict === "blocked"
+          ? "blocked"
+          : dossier?.injection.suspected
+            ? "injection"
+            : semantic?.weak.length
+              ? "semantic"
+              : ctx.inputs.semantic === "unavailable"
+                ? "unchecked"
+                : verdict === "factsheet"
+                  ? "factsheet"
+                  : "ready";
+      // Sans autorisation de publier, un article prêt attend une décision humaine comme les autres.
+      const status = ctx.settings.get("autoPublish") && ["ready", "factsheet"].includes(gate) ? "published" : "review";
+      if (status === "published" && ctx.archive.publishedToday(topicId) >= ctx.settings.get("maxPerTopicPerDay"))
         throw new PauseSignal("quota", "quota du jour atteint pour ce sujet");
-      ctx.stash.article = assemble(ctx, { verdict, issues, stats: verification.stats });
-      return { articleId: `pmid-${pmid}`, status, verdict, issues: issues.length };
+      ctx.stash.article = assemble(ctx, {
+        verdict,
+        issues,
+        stats: { ...verification.stats, ...(semantic ? { semantic: { checked: semantic.checked, mean: semantic.mean, weak: semantic.weak.length } } : {}) },
+        dossier,
+        draft: ctx.resultOf(ctx.inputs.draft),
+      });
+      return { articleId: `pmid-${pmid}`, status, verdict, gate, issues: issues.length };
     },
     validate: [{ name: "source-identified", check: (_r, ctx) => Boolean(ctx.stash.article.source.pmid && ctx.stash.article.source.url) }],
     commit(ctx, r) {
-      const cap = ctx.settings.get("maxPerTopicPerDay");
-      if (r.status === "published" && cap > 0 && ctx.archive.publishedToday(ctx.inputs.topicId) >= cap)
+      if (r.status === "published" && ctx.archive.publishedToday(ctx.inputs.topicId) >= ctx.settings.get("maxPerTopicPerDay"))
         throw new PauseSignal("quota", "quota du jour atteint pour ce sujet");
-      const { claims } = ctx.resultOf(ctx.inputs.from);
-      ctx.archive.saveArticle(ctx.stash.article, { status: r.status, verdict: r.verdict, score: ctx.stash.article.ranking?.total, claims });
+      const claims = ctx.inputs.from
+        ? ctx.resultOf(ctx.inputs.from).claims
+        : claimsOf(ctx.resultOf(ctx.inputs.draft), ctx.resultOf(ctx.inputs.dossier).dossier);
+      ctx.archive.saveArticle(ctx.stash.article, { status: r.status, verdict: r.verdict, score: ctx.stash.article.ranking?.total, claims, gate: r.gate });
       ctx.decide({
         kind: "publication",
         subject: ctx.inputs.pmid,
         topicId: ctx.inputs.topicId,
         outcome: r.status,
         score: ctx.stash.article.ranking?.total ?? null,
-        reasons: { verdict: r.verdict, issues: r.issues },
+        reasons: { verdict: r.verdict, gate: r.gate, issues: r.issues },
       });
       ctx.emit(r.status === "published" ? "article.published" : "article.review", {
         articleId: r.articleId,
         topicId: ctx.inputs.topicId,
         title: ctx.stash.article.title,
         verdict: r.verdict,
+        gate: r.gate,
       });
     },
     next: (ctx) => [{ type: "mnemosyne.index", inputs: studyInputs(ctx) }],
@@ -828,13 +863,35 @@ export function extractiveCanonical(record) {
   };
 }
 
-function assemble(ctx, { verdict, issues, stats }) {
+/** Affirmations d'un article local : chaque phrase, ses trois langues et la preuve exacte. Pour une fiche : les preuves elles-mêmes. */
+function claimsOf(draft, dossier) {
+  const quote = (id) => dossier.assertions.find((a) => a.id === id)?.quote ?? "";
+  if (draft.mode === "local")
+    return draft.rows
+      .filter((r) => !["title", "dek"].includes(r.slot))
+      .map((r) => ({
+        kind: { methods: "method", results: "result", meaning: "conclusion" }[r.slot] ?? "context",
+        statement: r.en,
+        quote: quote(r.refs[0]),
+        support: "supported",
+        details: { refs: r.refs, texts: Object.fromEntries(["fr", "en", "ar"].filter((l) => r[l]).map((l) => [l, r[l]])), quotes: r.refs.map(quote) },
+      }));
+  return dossier.assertions.map((a) => ({
+    kind: { methods: "method", results: "result", meaning: "conclusion", safety: "safety" }[a.kind] ?? "context",
+    statement: a.quote,
+    quote: a.quote,
+    support: "supported",
+    details: { refs: [a.id] },
+  }));
+}
+
+function assemble(ctx, { verdict, issues, stats, dossier = null }) {
   const { topicId, pmid } = ctx.inputs;
   const record = ctx.record();
   const topic = ctx.topic();
   const draft = ctx.resultOf(ctx.inputs.draft);
   const { image, alts } = ctx.resultOf(ctx.inputs.illustration);
-  const { canonical } = ctx.resultOf(ctx.inputs.from);
+  const canonical = ctx.inputs.from ? ctx.resultOf(ctx.inputs.from).canonical : null;
   const primary = ctx.settings.get("interfaceLanguage") in draft.content ? ctx.settings.get("interfaceLanguage") : Object.keys(draft.content)[0];
   const content = Object.fromEntries(Object.entries(draft.content).map(([l, { imageAlt, ...c }]) => [l, c]));
   const ranking = ctx.db.get("SELECT reasons FROM decisions WHERE kind = 'ranking' AND subject = ? AND topic_id = ? ORDER BY id DESC LIMIT 1", pmid, topicId);
@@ -860,7 +917,26 @@ function assemble(ctx, { verdict, issues, stats }) {
       sample: sampleSize(record.abstract)?.value ?? null,
     },
     canonical: draft.mode === "ai" ? canonical : null,
-    figures: findComparisons(record.abstract),
+    mode: draft.mode,
+    ...(dossier
+      ? {
+          evidence: {
+            phase: dossier.study.phase,
+            population: dossier.population,
+            endpoint: dossier.endpoint,
+            results: dossier.results,
+            limitations: dossier.limitations,
+            funding: dossier.funding,
+            conflicts: dossier.conflicts,
+            unknown: dossier.unknown,
+            sourceHash: dossier.source.hash,
+            revisedOn: dossier.source.revisedOn,
+            preprint: dossier.status.preprint,
+            why: draft.why ?? null,
+          },
+        }
+      : {}),
+    figures: dossier ? dossier.results.filter((r) => r.kind === "comparison") : findComparisons(record.abstract),
     verification: { verdict, issues, stats },
     ranking: ranking ? (({ total, criteria }) => ({ total, criteria }))(JSON.parse(ranking.reasons)) : null,
     source: {

@@ -323,7 +323,9 @@ export async function openWorld({
   const options = {
     dataDir: tmp.dir,
     secrets,
-    settings: { autoRun: false, ...settings },
+    // Les essais historiques décrivent le mode « nuage plafonné » ; ceux de GENESIS ZERO demandent la politique stricte.
+    settings: { autoRun: false, costPolicy: "CAPPED_CLOUD", autoPublish: true, ...settings },
+    scan: async () => ({ at: at, tier: "medium", ram: { totalMb: 16000, freeMb: 8000 }, gpu: [], unknown: ["energy"] }),
     provider,
     fetchImpl: network.fetchImpl,
     now: () => new Date(clock.at),

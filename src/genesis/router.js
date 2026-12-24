@@ -4,6 +4,7 @@ import { matchRoute } from "../api/routes.js";
 import { publicErrorMessage } from "../api/redact.js";
 import { TOPICS } from "../topics.js";
 import { MODELS } from "./ai/pricing.js";
+import { LOCAL_MODELS, RUNTIME } from "./local/catalog.js";
 import { SOURCES } from "./sources/http.js";
 import { TOOLS } from "./civilizations.js";
 import { loadCorpus } from "./strategies.js";
@@ -25,6 +26,16 @@ export function createGenesisRouter(g) {
     return checked.result;
   };
 
+  const localState = () => ({
+    ...g.local.status(),
+    enabled: g.settings.get("localEnabled"),
+    selected: g.settings.get("localModel"),
+    runtime: { ...(({ name, tag, licence, home }) => ({ name, tag, licence, home }))(RUNTIME), present: Boolean(g.install.executable) },
+    models: g.install.list(),
+    freeMb: g.install.freeMb(),
+    last: g.lastInstall ?? null,
+  });
+
   const routes = {
     "GET /healthz": () => ok({ ok: true }),
 
@@ -36,6 +47,8 @@ export function createGenesisRouter(g) {
         missions: g.engine.counts(),
         quota: g.archive.quota(),
         treasury: (({ limits, spent, remaining, day }) => ({ limits, spent, remaining, day }))(g.treasury.summary(1)),
+        policy: g.governor.strict ? "ZERO_API_STRICT" : "CAPPED_CLOUD",
+        local: { ...g.local.status(), enabled: g.settings.get("localEnabled"), installing: g.install.job?.id ?? null },
         ai: { status: g.ai.status(), provider: g.ai.provider.id, model: g.settings.get("modelWriting") },
         scheduler: g.scheduler?.status() ?? null,
         civilizations: g.registry.list({ day: g.archive.today() }),
@@ -251,6 +264,37 @@ export function createGenesisRouter(g) {
         generators: { article: g.ai.usable ? `claude:${g.settings.get("modelWriting")}` : "extractive", image: g.settings.get("imageProvider") },
       }),
 
+    "GET /api/economy": (q) => {
+      const { total, byAgent, byTask, byModel } = g.ledger.summary(int(q.get("days"), 30, 1, 400));
+      return ok({
+        governor: g.governor.summary(),
+        limits: g.governor.limits(),
+        total,
+        byAgent,
+        byTask,
+        byModel,
+        production: g.archive.production(),
+        funnel: g.archive.funnel(),
+        resources: g.kv("resources") ?? null,
+        localHours: g.localHours(),
+      });
+    },
+    "GET /api/local": () => ok(localState()),
+    // Le téléchargement dure plusieurs minutes : la réponse part tout de suite, l'état se lit ensuite.
+    "POST /api/local/:id/install": (_q, { id }) => {
+      if (!LOCAL_MODELS[id]) return missing;
+      const job = g.installLocal(id);
+      return job.ok ? ok({ ...job, ...localState() }) : { status: 409, body: job };
+    },
+    "POST /api/local/cancel": () => ok({ ...g.install.cancel(), ...localState() }),
+    "DELETE /api/local/:id": async (_q, { id }) => {
+      if (!LOCAL_MODELS[id]) return missing;
+      await g.local.stop();
+      const r = g.install.remove(id);
+      return r.ok ? ok({ ...r, ...localState() }) : { status: 409, body: r };
+    },
+    "POST /api/resources/scan": () => ok(g.engine.create({ type: "council.resources", dedupeKey: "resources" })),
+    "GET /api/experiments": () => ok({ experiments: g.strategies.experiments?.() ?? [] }),
     "GET /api/settings": () => ok({ settings: g.settings.all(), models: MODELS }),
     "PATCH /api/settings": (_q, _p, body) => {
       const r = g.settings.update(body, g.now());

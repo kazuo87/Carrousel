@@ -19,6 +19,9 @@ jobs:
       - run: npm ci
       - run: npm test
 
+      - name: Moteur d'IA local (empreinte vérifiée)
+        run: node build/fetch-runtime.mjs win32-x64
+
       - name: Compiler l'application et l'installeur
         run: npx electron-builder --win --publish never
         env:

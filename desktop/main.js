@@ -76,6 +76,8 @@ let tray = null;
 let vault = null;
 let engine = null;
 let quitting = false;
+/** Politique de coût annoncée par le moteur. Stricte par défaut : les clés payantes restent dans le coffre. */
+let strictPolicy = true;
 
 /* ------------------------------------------------ Journal ------------------------------------------------ */
 const logFile = path.join(location.dir, "journal.log");
@@ -182,7 +184,7 @@ function registerIpc() {
   handle("genesis:set-secret", async ({ name, value }) => {
     if (!SECRET_NAMES.includes(name) || typeof value !== "string" || value.length > 400) return { ok: false, error: "format" };
     const result = await vault.set(name, value);
-    if (result.ok) engine.send({ type: "secrets", secrets: vault.values });
+    if (result.ok) engine.send({ type: "secrets", secrets: engineSecrets() });
     return { ...result, vault: vault.status() };
   });
   handle("genesis:set-preference", async ({ name, value }) => {
@@ -206,6 +208,21 @@ function registerIpc() {
       filters: [{ name: "SQLite", extensions: ["db"] }],
     });
     return canceled || !filePath ? { ok: false, error: "cancelled" } : engine.command("backup", { file: filePath });
+  });
+  handle("genesis:export-ledger", async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    const { canceled, filePath } = await dialog.showSaveDialog(window, {
+      defaultPath: `ZERO_COST_LEDGER-${day}.json`,
+      filters: [
+        { name: "JSON", extensions: ["json"] },
+        { name: "CSV", extensions: ["csv"] },
+      ],
+    });
+    return canceled || !filePath ? { ok: false, error: "cancelled" } : engine.command("exportLedger", { file: filePath });
+  });
+  handle("genesis:adopt-model", async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, { properties: ["openFile"], filters: [{ name: "GGUF", extensions: ["gguf"] }] });
+    return canceled ? { ok: false, error: "cancelled" } : engine.command("adoptModel", { file: filePaths[0] });
   });
 }
 
@@ -317,9 +334,15 @@ if (!app.requestSingleInstanceLock()) {
     engine = new EngineClient({
       log,
       fork: () => utilityProcess.fork(path.join(here, "engine-process.js"), [], { serviceName: "Genesis Engine", stdio: "pipe" }),
-      getInit: () => ({ dataDir: engineDir, secrets: vault.values, env: testOverrides(), appVersion: app.getVersion() }),
+      getInit: () => ({ dataDir: engineDir, runtimeDir: app.isPackaged ? path.join(process.resourcesPath, "llama") : path.join(ROOT, "vendor", "llama"), secrets: engineSecrets(), env: testOverrides(), appVersion: app.getVersion() }),
     });
-    engine.on("event", (event) => window?.webContents.send("genesis:event", event));
+    engine.on("event", (event) => {
+      if (event.type === "policy") {
+        strictPolicy = event.strict;
+        engine.send({ type: "secrets", secrets: engineSecrets() });
+      }
+      window?.webContents.send("genesis:event", event);
+    });
     engine.on("state", (state) => window?.webContents.send("genesis:engine-state", state));
     registerIpc();
 
@@ -328,6 +351,8 @@ if (!app.requestSingleInstanceLock()) {
     createWindow({ show: !process.argv.includes("--hidden") });
     if (prefs.runInBackground) createTray();
     powerMonitor.on("resume", () => engine.send({ type: "power", event: "resume" }));
+    for (const e of ["on-battery", "on-ac"]) powerMonitor.on(e, () => engine.send({ type: "power", event: e }));
+    if (powerMonitor.isOnBatteryPower()) engine.send({ type: "power", event: "on-battery" });
     powerMonitor.on("suspend", () => engine.send({ type: "power", event: "suspend" }));
   });
 
@@ -344,6 +369,11 @@ if (!app.requestSingleInstanceLock()) {
       app.quit();
     });
   });
+}
+
+/** Politique stricte tant que le moteur n'a pas dit le contraire : il ne reçoit alors que la clé gratuite de NCBI. */
+function engineSecrets() {
+  return strictPolicy ? { ncbi: vault.values.ncbi } : vault.values;
 }
 
 /** Réglages acceptés depuis l'environnement pour les essais : cadence, sources simulées sur la boucle locale. */

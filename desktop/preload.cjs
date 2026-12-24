@@ -19,5 +19,7 @@ contextBridge.exposeInMainWorld("genesis", Object.freeze({
     openDataFolder: () => ipcRenderer.invoke("genesis:open-data-folder"),
     importFolder: () => ipcRenderer.invoke("genesis:import-folder"),
     backup: () => ipcRenderer.invoke("genesis:backup"),
+    exportLedger: () => ipcRenderer.invoke("genesis:export-ledger"),
+    adoptModel: () => ipcRenderer.invoke("genesis:adopt-model"),
   }),
 }));

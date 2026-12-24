@@ -16,8 +16,8 @@ const BREAKER_LIMIT = 3;
 const BREAKER_MS = 10 * 60_000;
 
 export class AiGateway {
-  constructor({ db, treasury, settings, bus, provider, now = () => new Date() }) {
-    Object.assign(this, { db, treasury, settings, bus, provider, now });
+  constructor({ db, treasury, settings, bus, provider, governor = null, now = () => new Date() }) {
+    Object.assign(this, { db, treasury, settings, bus, provider, governor, now });
     this.failures = 0;
     this.openUntil = 0;
     /** null | "rejected" | "billing" : problème de compte, à résoudre par l'utilisateur. */
@@ -31,8 +31,9 @@ export class AiGateway {
     this.openUntil = 0;
   }
 
-  /** @returns {"ready"|"disabled"|"no-credentials"|"rejected"|"billing"} */
+  /** @returns {"zero-policy"|"ready"|"disabled"|"no-credentials"|"rejected"|"billing"} */
   status() {
+    if (this.governor?.strict) return "zero-policy";
     if (!this.settings.get("aiEnabled")) return "disabled";
     if (!this.provider.ready) return "no-credentials";
     return this.accountIssue ?? "ready";
@@ -43,6 +44,8 @@ export class AiGateway {
   }
 
   async call({ mission, purpose, model, system, prompt, schema, maxTokens, effort = this.settings.get("effort"), signal }) {
+    // Premier verrou : la politique décide avant toute autre considération, clé présente ou non.
+    this.governor?.authorize({ provider: this.provider.id, billing: this.provider.billing ?? "unknown", task: purpose });
     const status = this.status();
     if (status !== "ready") throw new PauseSignal("credentials", `IA indisponible : ${status}`);
     const key = createHash("sha256")

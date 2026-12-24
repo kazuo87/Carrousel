@@ -27,7 +27,16 @@ export class SvgImageProvider {
 }
 
 export class OpenAiImageProvider {
-  constructor({ imagesDir, language = "fr", apiKey, model = "gpt-image-2.6-sunburst", size = "1536x1024", baseUrl = "https://api.openai.com/v1", timeoutMs = 120000, fetchImpl = globalThis.fetch }) {
+  constructor({
+    imagesDir,
+    language = "fr",
+    apiKey,
+    model = "gpt-image-2.6-sunburst",
+    size = "1536x1024",
+    baseUrl = "https://api.openai.com/v1",
+    timeoutMs = 120000,
+    fetchImpl = globalThis.fetch,
+  }) {
     if (!apiKey) throw new Error("IMAGE_PROVIDER=openai nécessite OPENAI_API_KEY");
     this.fallback = new SvgImageProvider({ imagesDir, language });
     this.imagesDir = imagesDir;

@@ -20,6 +20,9 @@ export const TOOLS = {
   "article.publish": { access: "sensitive" },
   "atlas.write": { access: "local" },
   "strategy.propose": { access: "local" },
+  "local.generate": { access: "local" },
+  "local.embed": { access: "local" },
+  "resources.scan": { access: "local" },
 };
 
 const t = (fr, en, ar) => ({ fr, en, ar });
@@ -127,7 +130,7 @@ export const FOUNDING = [
           "Compares every claim, number and unit with the source",
           "يقارن كل ادعاء ورقم ووحدة بالمصدر",
         ),
-        ["veritas.claims", "veritas.verify"],
+        ["veritas.claims", "veritas.verify", "veritas.dossier", "veritas.fidelity"],
         ["archive.read"],
       ),
       bot(
@@ -143,6 +146,17 @@ export const FOUNDING = [
         t("Cherche ce que l'article dit de trop (option)", "Looks for what the article overstates (optional)", "يبحث عمّا يبالغ فيه المقال (اختياري)"),
         ["veritas.review"],
         ["ai.generate", "archive.read"],
+      ),
+      agent(
+        "linguist",
+        t("Linguiste", "Linguist", "اللغوي"),
+        t(
+          "Mesure, avec un modèle distinct du rédacteur, si chaque phrase dit la même chose que sa preuve",
+          "Measures, with a model other than the writer's, whether each sentence says what its evidence says",
+          "يقيس بنموذج مستقل عن المحرر مدى تطابق كل جملة مع دليلها",
+        ),
+        ["veritas.semantic"],
+        ["local.embed", "archive.read"],
       ),
     ],
   },
@@ -168,8 +182,19 @@ export const FOUNDING = [
         "writer",
         t("Rédacteur", "Writer", "المحرر"),
         t("Écrit les versions française, anglaise et arabe", "Writes the French, English and Arabic versions", "يكتب النسخ الفرنسية والإنجليزية والعربية"),
-        ["scriptoria.write"],
-        ["ai.generate", "archive.read"],
+        ["scriptoria.write", "scriptoria.master"],
+        ["ai.generate", "local.generate", "archive.read"],
+      ),
+      agent(
+        "translator",
+        t("Traducteur", "Translator", "المترجم"),
+        t(
+          "Traduit phrase par phrase avec le modèle local, sans perdre un nombre",
+          "Translates sentence by sentence with the local model, losing no number",
+          "يترجم جملة جملة بالنموذج المحلي دون فقدان أي رقم",
+        ),
+        ["scriptoria.translate"],
+        ["local.generate", "archive.read"],
       ),
       bot(
         "extractor",
@@ -179,7 +204,7 @@ export const FOUNDING = [
           "Composes a faithful extract when AI is unavailable",
           "يُعدّ مقتطفًا أمينًا عند غياب الذكاء الاصطناعي",
         ),
-        ["scriptoria.canonical", "scriptoria.write"],
+        ["scriptoria.canonical", "scriptoria.write", "scriptoria.sheet"],
         ["archive.read"],
       ),
     ],
@@ -254,6 +279,24 @@ export const FOUNDING = [
         t("Publie, ou renvoie en revue humaine", "Publishes, or sends to human review", "ينشر أو يحيل إلى المراجعة البشرية"),
         ["council.publish"],
         ["archive.read", "article.publish"],
+      ),
+      bot(
+        "economist",
+        t("Économe", "Economist", "المقتصد"),
+        t(
+          "Refuse toute dépense non autorisée et arrête les comptes",
+          "Refuses any unauthorised spending and closes the books",
+          "يرفض أي إنفاق غير مرخص ويقفل الحسابات",
+        ),
+        ["council.audit"],
+        ["archive.read"],
+      ),
+      bot(
+        "surveyor",
+        t("Intendant", "Surveyor", "أمين الموارد"),
+        t("Relève la mémoire, le disque et la charge de l'ordinateur", "Reads the computer's memory, disk and load", "يرصد ذاكرة الحاسوب وقرصه وحمله"),
+        ["council.resources"],
+        ["resources.scan"],
       ),
     ],
   },

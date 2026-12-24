@@ -17,13 +17,18 @@ export class BudgetError extends Error {
 const SPENT = "coalesce(sum(CASE status WHEN 'reserved' THEN reserved_usd ELSE cost_usd END), 0)";
 
 export class Treasury {
-  constructor({ db, settings, bus, now = () => new Date() }) {
-    Object.assign(this, { db, settings, bus, now });
+  constructor({ db, settings, bus, governor = null, now = () => new Date() }) {
+    Object.assign(this, { db, settings, bus, governor, now });
   }
 
   keys(at = this.now()) {
     const day = dayKeyFor(at.getTime(), this.settings.get("timeZone"));
     return { day, month: day.slice(0, 7) };
+  }
+
+  /** Plafonds en vigueur. En politique stricte ils valent zéro, quels que soient les réglages. */
+  limits() {
+    return this.governor?.limits() ?? { daily: this.settings.get("dailyBudgetUsd"), monthly: this.settings.get("monthlyBudgetUsd") };
   }
 
   /** Réservations laissées par un arrêt brutal : la requête a pu être facturée, on retient le majorant. */
@@ -43,8 +48,8 @@ export class Treasury {
     const { day, month } = this.keys();
     const civ = this.db.get("SELECT daily_budget_usd b FROM civilizations WHERE id = ?", civilizationId)?.b;
     const checks = [
-      ["day", this.settings.get("dailyBudgetUsd"), () => this.spent({ day })],
-      ["month", this.settings.get("monthlyBudgetUsd"), () => this.spent({ month })],
+      ["day", this.limits().daily, () => this.spent({ day })],
+      ["month", this.limits().monthly, () => this.spent({ month })],
       ["civilization", civ, () => this.spent({ day, civilizationId })],
       ["mission", missionBudget, () => (missionId ? this.spent({ missionId }) : 0)],
     ];
@@ -101,7 +106,7 @@ export class Treasury {
 
   summary(days = 30) {
     const { day, month } = this.keys();
-    const limits = { daily: this.settings.get("dailyBudgetUsd"), monthly: this.settings.get("monthlyBudgetUsd") };
+    const limits = this.limits();
     const today = this.spent({ day });
     const thisMonth = this.spent({ month });
     return {

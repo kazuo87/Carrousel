@@ -3,6 +3,7 @@
  * panne n'arrête jamais la chaîne : l'enrichissement qu'elle apportait est simplement absent et signalé.
  */
 import { json } from "../../db/database.js";
+import { note } from "../meter.js";
 
 // Nom générique du logiciel : ni compte, ni dépôt, ni adresse.
 const AGENT = "carrousel-genesis/2.0";
@@ -31,7 +32,10 @@ export class SourceHttp {
     const key = `${source}:${path}`;
     const at = this.now();
     const hit = this.db.get("SELECT value FROM cache WHERE key = ? AND expires_at > ?", key, at.toISOString());
-    if (hit) return json.parse(hit.value);
+    if (hit) {
+      note("cache");
+      return json.parse(hit.value);
+    }
     const state = this.breaker.get(source) ?? { failures: 0, until: 0 };
     if (at.getTime() < state.until) throw new Error(`${def.label} suspendu après des échecs répétés`);
     // Réserver son créneau avant d'attendre : deux missions parallèles ne partent pas en même temps.

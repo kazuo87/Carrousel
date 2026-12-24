@@ -2,6 +2,8 @@
 import { json } from "../db/database.js";
 import { SUPPORTED_LANGUAGES } from "../config.js";
 import { MODELS } from "./ai/pricing.js";
+import { LOCAL_MODELS } from "./local/catalog.js";
+import { POLICIES } from "./governor.js";
 
 const int = (min, max) => (v) => Number.isInteger(v) && v >= min && v <= max;
 const num = (min, max) => (v) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
@@ -25,6 +27,23 @@ const SCHEMA = {
   ],
   intervalMinutes: [6, num(0.05, 1440)],
   autoRun: [true, bool],
+  /** ZERO_API_STRICT : aucun appel facturable possible. Toute autre valeur doit être choisie par l'utilisateur. */
+  costPolicy: ["ZERO_API_STRICT", oneOf(...POLICIES)],
+  /** Recette scientifique : les articles prêts attendent une décision humaine. */
+  autoPublish: [false, bool],
+  /** Rédaction, distincte de la publication : 30 par sujet permettent un article par cycle de six minutes. */
+  productionPerTopicPerDay: [30, int(0, 240)],
+  maxReviewBacklog: [120, int(1, 2000)],
+  localModel: ["qwen3.5-4b", (v) => LOCAL_MODELS[v]?.kind === "text"],
+  localEnabled: [true, bool],
+  /** Temps de calcul local par jour. 0 veut dire zéro. */
+  localMaxHoursPerDay: [24, num(0, 24)],
+  localThreads: [0, int(0, 64)],
+  localGpu: [true, bool],
+  localMaxMinutes: [12, int(1, 60)],
+  pauseOnBattery: [true, bool],
+  semanticCheck: [true, bool],
+  appearance: ["dark", oneOf("dark", "light", "system")],
   maxPerTopicPerDay: [5, int(0, 50)],
   disabledTopics: [[], (v) => Array.isArray(v) && v.every((x) => typeof x === "string" && x.length < 60)],
   languages: [["fr", "en", "ar"], (v) => Array.isArray(v) && v.length > 0 && v.every((l) => SUPPORTED_LANGUAGES.includes(l)) && new Set(v).size === v.length],

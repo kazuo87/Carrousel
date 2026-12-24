@@ -1,5 +1,6 @@
 /** Assemblage de Genesis : base, civilisations, moteur de missions, sources, IA, planification. */
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { Database, json } from "../db/database.js";
 import { importLegacy, readLegacy } from "../db/import-legacy.js";
@@ -13,7 +14,14 @@ import { Atlas } from "./atlas.js";
 import { EventBus } from "./bus.js";
 import { CivilizationRegistry } from "./civilizations.js";
 import { MISSION_TYPES } from "./handlers.js";
-import { MissionEngine, PermanentError } from "./missions.js";
+import { ZERO_TYPES } from "./handlers-zero.js";
+import { CostGovernor } from "./governor.js";
+import { Ledger } from "./ledger.js";
+import { Installer } from "./local/installer.js";
+import { LocalProvider } from "./local/provider.js";
+import { current } from "./meter.js";
+import { MissionEngine, PauseSignal, PermanentError } from "./missions.js";
+import { scanResources } from "./resources.js";
 import { Settings } from "./settings.js";
 import { createClients } from "./sources/clients.js";
 import { SourceHttp } from "./sources/http.js";
@@ -38,13 +46,18 @@ export class Genesis {
    * @param {{anthropic?: string, openai?: string, ncbi?: string}} [options.secrets]
    * @param {object} [options.settings]  Réglages imposés (essais)
    * @param {object} [options.bases]     Adresses de remplacement des sources (essais)
+   * @param {string} [options.runtimeDir] Moteur d'inférence livré avec l'application
+   * @param {object} [options.local]     Fournisseur local de remplacement (essais)
    */
   static async open({
     dataDir,
     secrets = {},
     settings = {},
     bases = {},
-    provider = new AnthropicProvider(),
+    provider = null,
+    local = null,
+    runtimeDir = null,
+    scan = scanResources,
     fetchImpl = globalThis.fetch,
     now = () => new Date(),
     gapScale = 1,
@@ -59,22 +72,39 @@ export class Genesis {
     g.db = await Database.open(file ?? path.join(dataDir, "genesis.db"));
     g.bus = new EventBus(g.db, { now });
     g.settings = new Settings(g.db, settings);
+    g.governor = new CostGovernor({ db: g.db, settings: g.settings, bus: g.bus, now, fetchImpl });
+    g.ledger = new Ledger({ db: g.db, settings: g.settings, governor: g.governor, now });
+    // Toutes les sorties réseau passent par le gouverneur, y compris celles des bibliothèques.
+    fetchImpl = g.governor.fetch;
+    g.scanResources = scan;
     g.registry = new CivilizationRegistry({ db: g.db, bus: g.bus, now });
     g.registry.seed();
     g.archive = new Archive({ db: g.db, settings: g.settings, registry: g.registry, now });
     g.atlas = new Atlas({ db: g.db, bus: g.bus, now });
     g.strategies = new Strategies({ db: g.db, bus: g.bus, now });
     g.strategies.seed();
-    g.treasury = new Treasury({ db: g.db, settings: g.settings, bus: g.bus, now });
+    g.treasury = new Treasury({ db: g.db, settings: g.settings, bus: g.bus, governor: g.governor, now });
     g.http = new SourceHttp({ db: g.db, bus: g.bus, fetchImpl, bases, now, gapScale });
     g.clients = createClients(g.http);
-    g.ai = new AiGateway({ db: g.db, treasury: g.treasury, settings: g.settings, bus: g.bus, provider, now });
+    g.ai = new AiGateway({
+      db: g.db,
+      treasury: g.treasury,
+      settings: g.settings,
+      bus: g.bus,
+      provider: provider ?? new AnthropicProvider({ fetchImpl }),
+      governor: g.governor,
+      now,
+    });
+    g.install = new Installer({ dir: path.join(dataDir, "ia-locale"), governor: g.governor, bundled: runtimeDir });
+    g.local = local ?? new LocalProvider({ install: g.install, settings: g.settings, governor: g.governor, log: (m) => console.log(m) });
     g.pubmedOptions = { baseUrl: bases.pubmed ?? "https://eutils.ncbi.nlm.nih.gov/entrez/eutils", tool: "carrousel-genesis", timeoutMs: 20_000, fetchImpl };
     g.gapScale = gapScale;
     g.secrets = {};
     g.setSecrets(secrets);
-    g.types = new Map(MISSION_TYPES.map((t) => [t.type, t]));
+    g.types = new Map([...MISSION_TYPES, ...ZERO_TYPES].map((t) => [t.type, t]));
     g.engine = new MissionEngine({ db: g.db, bus: g.bus, settings: g.settings, types: g.types, contextFor: (...a) => g.contextFor(...a), now });
+    g.engine.onAttempt = (a) => g.recordAttempt(a);
+    g.adoptOldChain();
     g.recovered = { calls: g.treasury.recover(), missions: g.engine.recover() };
     g.legacy = importFrom ? g.importFolder(importFrom) : { status: "absent" };
     g.settings.onChange((changed) => g.onSettings(changed));
@@ -83,7 +113,9 @@ export class Genesis {
 
   /* --------------------------------------------- Configuration --------------------------------------------- */
 
+  /** Quatrième verrou : en politique stricte, une clé payante transmise par erreur n'est pas retenue. */
   setSecrets({ anthropic, openai, ncbi } = {}) {
+    if (this.governor.strict) anthropic = openai = undefined;
     if (anthropic !== this.secrets.anthropic) this.ai.setKey(anthropic || null);
     this.secrets = { anthropic, openai, ncbi };
     this.buildClients();
@@ -96,7 +128,9 @@ export class Genesis {
     this.pubmed.minGapMs *= this.gapScale;
     this.images = {
       svg: new SvgImageProvider({ imagesDir: this.imagesDir }),
-      external: this.secrets.openai ? new OpenAiImageProvider({ imagesDir: this.imagesDir, apiKey: this.secrets.openai, model: OPENAI_IMAGE_MODEL }) : null,
+      external: this.secrets.openai
+        ? new OpenAiImageProvider({ fetchImpl: this.governor.fetch, imagesDir: this.imagesDir, apiKey: this.secrets.openai, model: OPENAI_IMAGE_MODEL })
+        : null,
     };
   }
 
@@ -106,6 +140,8 @@ export class Genesis {
     if (any("dailyBudgetUsd", "monthlyBudgetUsd")) this.engine.release(["budget"]);
     if (any("maxPerTopicPerDay", "timeZone")) this.engine.release(["quota"]);
     if (any("aiEnabled")) this.engine.release(["credentials"]);
+    if (any("costPolicy") && this.governor.strict) this.setSecrets({ ncbi: this.secrets.ncbi });
+    if (any("localEnabled", "localModel", "localMaxHoursPerDay", "pauseOnBattery")) this.engine.release(["resources"]);
     if (any("intervalMinutes", "autoRun") && this.scheduler) this.schedule();
     this.engine.wake();
     this.bus.emit("settings.changed", { civilizationId: "council", payload: { keys: changed } });
@@ -140,6 +176,10 @@ export class Genesis {
       atlas,
       strategies,
       images: { external: Boolean(this.images.external) },
+      /** Chaîne sans facture d'API : dossier, modèle local ou fiche factuelle. */
+      zero: this.governor.strict,
+      local: { ready: this.localReady, embeddings: Boolean(this.local.embeddingModel) },
+      economy: () => this.economy(),
       ai: { usable: this.ai.usable },
       now: this.now,
       stash: {},
@@ -204,7 +244,11 @@ export class Genesis {
     if (name === "ai.generate") return this.ai.call({ mission, signal, ...args[0] });
     if (name === "strategy.propose") return this.strategies.compute();
     if (name === "image.engrave") return this.images.svg.generate(args[0]);
+    if (name === "local.generate") return this.generateLocally(args[0], { mission, signal });
+    if (name === "local.embed") return this.measured({ mission, task: "embed", model: this.local.embeddingModel }, () => this.local.embed(args[0], signal));
+    if (name === "resources.scan") return this.scanResources({ dataDir: this.dataDir });
     if (name === "image.generate") {
+      this.governor.authorize({ provider: "openai", billing: "metered", task: "image" });
       const usd = this.settings.get("imageCostUsd");
       const id = this.treasury.reserve({
         provider: "openai",
@@ -221,6 +265,145 @@ export class Genesis {
       return image;
     }
     throw new PermanentError(`outil sans implémentation : ${name}`);
+  }
+
+  /* ------------------------------------------ Calcul local et comptes ------------------------------------------ */
+
+  get localReady() {
+    return Boolean(this.local.ready && this.settings.get("localEnabled") && this.settings.get("localMaxHoursPerDay") > 0);
+  }
+
+  /** Calcul local du jour, en heures. */
+  localHours() {
+    const since = `${this.now().toISOString().slice(0, 10)}T00:00:00.000Z`;
+    return (this.db.get("SELECT coalesce(sum(duration_ms), 0) ms FROM operations WHERE provider = 'local' AND at >= ?", since).ms ?? 0) / 3_600_000;
+  }
+
+  /** Plafonds locaux : la mission attend, elle n'est ni perdue ni confiée à un service distant. */
+  localGate() {
+    const wait = (message) => new PauseSignal("resources", message);
+    if (!this.settings.get("localEnabled")) throw wait("calcul local suspendu par l'utilisateur");
+    if (this.onBattery && this.settings.get("pauseOnBattery")) throw wait("ordinateur sur batterie");
+    if (this.localHours() >= this.settings.get("localMaxHoursPerDay")) throw wait("temps de calcul local du jour épuisé");
+    const temperature = this.kv("resources")?.temperatureC;
+    if (temperature > 92) throw wait(`température élevée (${temperature} °C)`);
+    const model = this.local.model;
+    const free = os.freemem() / 1_048_576;
+    if (model?.ramMb && !this.local.status().running && free < model.ramMb)
+      throw wait(`mémoire libre insuffisante (${Math.round(free)} Mo pour ${model.ramMb} Mo)`);
+  }
+
+  async generateLocally({ task = "generate", ...request }, { mission, signal }) {
+    this.governor.authorize({ provider: this.local.id, billing: this.local.billing ?? "unknown", task });
+    this.localGate();
+    return this.measured({ mission, task, model: this.local.model }, () => this.local.generate({ ...request, signal }));
+  }
+
+  /** Une ligne au registre par calcul local, réussi ou non. */
+  async measured({ mission, task, model }, run) {
+    const started = Date.now();
+    const write = (outcome, r = {}, reason = null) => {
+      const meter = current();
+      if (meter) meter.localMs += Date.now() - started;
+      this.ledger.record({
+        cycleId: mission.cycleId,
+        missionId: mission.id,
+        civilizationId: mission.civilizationId,
+        agentId: mission.agentId,
+        role: "local-factory",
+        task,
+        source: mission.inputs.pmid ? `PMID:${mission.inputs.pmid}` : null,
+        provider: "local",
+        model: r.model ?? model?.id,
+        modelDigest: r.digest ?? model?.sha256,
+        inputTokens: r.usage?.input_tokens,
+        outputTokens: r.usage?.output_tokens,
+        cachedTokens: r.usage?.cache_read_input_tokens,
+        cpuMs: r.measures?.cpuMs,
+        ramMb: r.measures?.ramMb,
+        durationMs: r.measures?.durationMs ?? Date.now() - started,
+        energyWh: r.measures?.energyWh,
+        energyStatus: r.measures?.energyStatus ?? "unknown",
+        outcome,
+        reason,
+      });
+    };
+    try {
+      const r = await run();
+      write("success", r);
+      return r;
+    } catch (err) {
+      write("failed", err, err.message);
+      throw err;
+    }
+  }
+
+  /** Une ligne au registre par tentative de mission. Le coût d'API vient des appels réellement comptés. */
+  recordAttempt({ mission, type, outcome, error, meter, agentId, durationMs, cpuMs }) {
+    const paid = this.db.get(
+      "SELECT coalesce(sum(cost_usd), 0) usd, coalesce(sum(estimated), 0) estimated, count(*) n FROM ai_calls WHERE mission_id = ?",
+      mission.id,
+    );
+    this.ledger.record({
+      cycleId: mission.cycleId,
+      missionId: mission.id,
+      civilizationId: mission.civilizationId,
+      agentId,
+      role: type?.role ?? "mission",
+      task: mission.type,
+      source: mission.inputs.pmid ? `PMID:${mission.inputs.pmid}` : null,
+      provider: paid.n ? this.ai.provider.id : "code",
+      // Le temps du modèle local a déjà sa propre ligne.
+      durationMs: Math.max(0, durationMs - meter.localMs),
+      cpuMs,
+      networkCalls: meter.network,
+      cacheHit: meter.cacheHits > 0,
+      apiCostUsd: paid.usd,
+      apiCostStatus: paid.estimated ? "estimated" : "confirmed",
+      outcome,
+      reason: error,
+    });
+  }
+
+  /** Installation demandée par l'utilisateur. Une seule à la fois, en arrière-plan. */
+  installLocal(id) {
+    if (this.install.job) return { ok: false, error: "busy" };
+    this.lastInstall = null;
+    this.installation = this.install.install(id).then((r) => {
+      this.lastInstall = { id, ...r, at: this.now().toISOString() };
+      this.bus.emit(r.ok ? "local.installed" : "local.failed", { civilizationId: "council", payload: { id, error: r.error ?? null } });
+      if (r.ok) this.engine.release(["resources"]);
+      return r;
+    });
+    return { ok: true, started: id };
+  }
+
+  economy() {
+    const { total } = this.ledger.summary(1);
+    const { policy, paidCalls, vetoes } = this.governor.summary();
+    return {
+      day: this.archive.today(),
+      policy,
+      apiUsd: this.treasury.spent({ day: this.archive.today() }),
+      paidCalls,
+      vetoes,
+      ...total,
+      production: this.archive.production(),
+    };
+  }
+
+  /** Passage à la politique stricte : les rédactions restées en file avec l'ancienne chaîne reprennent avec la nouvelle. */
+  adoptOldChain() {
+    if (!this.governor.strict) return;
+    const old = this.db.all(
+      `SELECT id, cycle_id, json_extract(inputs, '$.pmid') pmid, json_extract(inputs, '$.topicId') topic FROM missions
+       WHERE state IN ('QUEUED','RETRYING','PAUSED') AND type IN ('scriptoria.canonical','veritas.claims','scriptoria.write','veritas.verify','veritas.review')`,
+    );
+    for (const m of old) {
+      this.engine.transition(m.id, "CANCELLED", { reason: "policy" });
+      if (m.pmid)
+        this.engine.create({ type: "veritas.dossier", cycleId: m.cycle_id, inputs: { topicId: m.topic, pmid: m.pmid }, dedupeKey: `write:${m.pmid}` });
+    }
   }
 
   /* ------------------------------------------------- Rythme ------------------------------------------------- */
@@ -251,6 +434,7 @@ export class Genesis {
       this.engine.release(["quota", "budget"]);
       this.bus.emit("council.new-day", { civilizationId: "council", payload: { day } });
     }
+    this.engine.release(["resources"]);
     const plan = this.engine.create({ type: "council.plan", cycleId: this.newCycle(), dedupeKey: "plan" });
     const at = this.now().getTime();
     const due = (key, hours) => {
@@ -264,6 +448,8 @@ export class Genesis {
       if (due(`last:scan:${c.id}`, json.parse(c.config, {}).cadenceHours ?? 12)) this.scan(c.id);
     }
     if (due("last:prune", 24)) this.prune();
+    if (due("last:resources", 1)) this.engine.create({ type: "council.resources", dedupeKey: "resources" });
+    if (due("last:audit", 24)) this.engine.create({ type: "council.audit", dedupeKey: "audit" });
     return { status: plan.created ? "created" : "busy", missionId: plan.id };
   }
 
@@ -286,8 +472,7 @@ export class Genesis {
       topicId ?? this.db.get("SELECT topic_id t FROM decisions WHERE kind = 'ranking' AND subject = ? ORDER BY id DESC LIMIT 1", pmid)?.t,
     );
     if (!topic) return { ok: false, error: "sujet inconnu" };
-    const cap = this.settings.get("maxPerTopicPerDay");
-    if (cap > 0 && this.archive.publishedToday(topic.id) + this.archive.committedToday(topic.id) >= cap) return { ok: false, error: "quota" };
+    if (!this.archive.capacity(topic.id).open) return { ok: false, error: "quota" };
     return {
       ok: true,
       ...this.engine.create({
@@ -306,12 +491,18 @@ export class Genesis {
     this.db.tx(() => {
       this.db.run("DELETE FROM cache WHERE expires_at < ?", at.toISOString());
       this.db.run("DELETE FROM missions WHERE state IN ('COMPLETED','CANCELLED','REJECTED','FAILED') AND finished_at < ?", old);
+      this.db.run("DELETE FROM operations WHERE at < ?", new Date(at.getTime() - 400 * 86_400_000).toISOString());
       this.db.run("DELETE FROM candidates WHERE at < ?", new Date(at.getTime() - 45 * 86_400_000).toISOString());
     });
   }
 
   /** Après une veille prolongée : les sources sont réessayées sans attendre et un cycle part. */
   onPower(event) {
+    if (event === "on-battery" || event === "on-ac") {
+      this.onBattery = event === "on-battery";
+      if (!this.onBattery) this.engine.release(["resources"]);
+      return;
+    }
     if (event !== "resume") return;
     this.http.breaker.clear();
     this.engine.wake();
@@ -320,7 +511,9 @@ export class Genesis {
 
   async stop() {
     this.scheduler?.stop();
+    this.install.cancel();
     await this.engine.stop();
+    await this.local.stop();
     this.bus.flush();
     this.db.close();
   }

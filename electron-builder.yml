@@ -15,6 +15,10 @@ files:
   - "!**/*.map"
   - "!node_modules/**/{test,tests,docs,example,examples}/**"
 asar: true
+# Moteur d'inférence local, préparé par build/fetch-runtime.mjs. Aucun modèle n'est livré.
+extraResources:
+  - from: vendor/llama
+    to: llama
 npmRebuild: false
 electronFuses:
   runAsNode: false

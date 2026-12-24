@@ -8,6 +8,7 @@
  *   4. les clés payantes ne sont pas chargées dans le moteur (voir Genesis.setSecrets et desktop/main.js).
  */
 import { PermanentError } from "./missions.js";
+import { note } from "./meter.js";
 
 export const POLICIES = ["ZERO_API_STRICT", "CAPPED_CLOUD"];
 
@@ -121,7 +122,7 @@ export class CostGovernor {
       allowed ? 1 : 0,
       at.toISOString(),
     );
-    this.calls = (this.calls ?? 0) + 1;
+    if (allowed && purpose !== "local") note("network", host);
   }
 
   summary() {
