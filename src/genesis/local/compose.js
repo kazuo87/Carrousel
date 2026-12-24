@@ -1,0 +1,72 @@
+/** Enchaînement de la rédaction locale, indépendant du moteur de missions : le banc d'essai exécute le même code. */
+import { assembleContent, complete, failing, flatten, judge, masterRequest, repairRequest, translationRequest } from "./writer.js";
+
+/** Article maître : génération, contrôle, une seule réécriture des phrases fautives. */
+export async function writeMaster(dossier, generate, options = {}) {
+  const log = [];
+  const r = await generate({ ...masterRequest(dossier), ...options, task: "master" });
+  let rows = flatten(r.data, dossier).map((s) => ({ ...s, issues: failing(judge({ ...s, lang: "en", dossier })) }));
+  const bad = rows.filter((s) => s.issues.length);
+  if (bad.length) {
+    bad.forEach((s) => log.push({ lang: "en", slot: s.slot, stage: "first", text: s.text, issues: s.issues }));
+    const fixed = await generate({ ...repairRequest(bad, dossier, "en"), ...options, task: "repair" });
+    bad.forEach((s, i) => {
+      const next = fixed.data.t?.[i];
+      if (!next?.text) return;
+      const candidate = { slot: s.slot, text: next.text.replace(/\s+/g, " ").trim(), refs: ["title", "dek"].includes(s.slot) ? s.refs : (next.refs ?? s.refs) };
+      Object.assign(s, candidate, { issues: failing(judge({ ...candidate, lang: "en", dossier })) });
+    });
+  }
+  const dropped = rows.filter((s) => s.issues.length);
+  dropped.forEach((s) => log.push({ lang: "en", slot: s.slot, stage: "dropped", text: s.text, issues: s.issues }));
+  rows = rows.filter((s) => !s.issues.length).map(({ slot, text, refs }) => ({ slot, refs, en: text }));
+  return { rows, log, written: rows.length + dropped.length, model: r.model, digest: r.digest };
+}
+
+/** Version d'une langue. Une phrase qui échoue deux fois est retirée partout : les langues restent parallèles. */
+export async function translateRows(rows, lang, dossier, generate, options = {}) {
+  const log = [];
+  const check = (s) => failing(judge({ text: s[lang], lang, refs: s.refs, slot: s.slot, dossier, master: s.en }));
+  const r = await generate({
+    ...translationRequest(
+      rows.map((s) => s.en),
+      lang,
+    ),
+    ...options,
+    task: `translate-${lang}`,
+  });
+  const out = rows.map((s, i) => ({
+    ...s,
+    [lang]: String(r.data.t?.[i] ?? "")
+      .replace(/\s+/g, " ")
+      .trim(),
+  }));
+  const bad = out.map((s) => ({ s, issues: check(s) })).filter((x) => x.issues.length);
+  if (bad.length) {
+    bad.forEach(({ s, issues }) => log.push({ lang, slot: s.slot, stage: "first", text: s[lang], issues }));
+    const fixed = await generate({
+      ...repairRequest(
+        bad.map(({ s, issues }) => ({ master: s.en, text: s[lang], issues })),
+        dossier,
+        lang,
+      ),
+      ...options,
+      task: `repair-${lang}`,
+    });
+    bad.forEach(({ s }, i) => {
+      const t = String(fixed.data.t?.[i] ?? "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (t) s[lang] = t;
+    });
+  }
+  const kept = [];
+  for (const s of out) {
+    const issues = check(s);
+    if (issues.length) log.push({ lang, slot: s.slot, stage: "dropped", text: s[lang], issues });
+    else kept.push(s);
+  }
+  return { rows: kept, log, written: rows.length };
+}
+
+export { assembleContent, complete };

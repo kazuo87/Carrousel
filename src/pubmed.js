@@ -154,7 +154,7 @@ const parser = new XMLParser({
   // brut de ces nœuds puis on retire les balises nous-mêmes.
   stopNodes: ["*.ArticleTitle", "*.AbstractText", "*.CopyrightInformation", "*.Keyword", "*.Affiliation", "*.CollectiveName", "*.RefSource"],
   isArray: (name) =>
-    ["PubmedArticle", "AbstractText", "Author", "ArticleId", "PublicationType", "MeshHeading", "Keyword", "KeywordList", "PubMedPubDate", "ELocationID", "Chemical", "DataBank", "AccessionNumber", "CommentsCorrections", "AffiliationInfo", "QualifierName", "Identifier"].includes(name),
+    ["PubmedArticle", "AbstractText", "Author", "ArticleId", "PublicationType", "MeshHeading", "Keyword", "KeywordList", "PubMedPubDate", "ELocationID", "Chemical", "DataBank", "AccessionNumber", "CommentsCorrections", "AffiliationInfo", "QualifierName", "Identifier", "Grant"].includes(name),
   processEntities: true,
   htmlEntities: true,
   trimValues: true,
@@ -310,6 +310,9 @@ export function recordFromNode(node) {
     .flatMap((kl) => asArray(kl.Keyword))
     .map((k) => stripTags(k))
     .filter(Boolean);
+  const funding = asArray(article.GrantList?.Grant)
+    .map((g) => [textOf(g.Agency), textOf(g.GrantID)].filter(Boolean).join(", "))
+    .filter(Boolean);
   const publicationTypes = asArray(article.PublicationTypeList?.PublicationType).map(textOf).filter(Boolean);
   const pubDate = parseDate(article.ArticleDate) || parseDate(journal.JournalIssue?.PubDate);
 
@@ -335,6 +338,11 @@ export function recordFromNode(node) {
     dataBanks,
     corrections: parseCorrections(citation.CommentsCorrectionsList),
     keywords,
+    // Champs absents de la notice : null, jamais une valeur supposée.
+    funding: funding.length ? [...new Set(funding)].slice(0, 12) : null,
+    conflicts: stripTags(citation.CoiStatement) || null,
+    revisedDate: parseDate(citation.DateRevised) || null,
+    publicationStatus: textOf(node.PubmedData?.PublicationStatus) || null,
   };
 }
 

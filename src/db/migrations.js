@@ -146,4 +146,37 @@ CREATE TABLE imports (
 );
 `,
   },
+  {
+    version: 2,
+    name: "genesis-zero",
+    up: `
+-- Registre des opérations : une ligne par tentative de mission ou par génération locale.
+CREATE TABLE operations (
+  id INTEGER PRIMARY KEY, at TEXT NOT NULL, cycle_id TEXT, mission_id TEXT, civilization_id TEXT, agent_id TEXT, role TEXT NOT NULL, task TEXT NOT NULL,
+  source TEXT, source_version TEXT, provider TEXT NOT NULL, model TEXT, model_digest TEXT, input_tokens INTEGER, output_tokens INTEGER, cached_tokens INTEGER,
+  cpu_ms INTEGER, gpu_ms INTEGER, ram_mb INTEGER, vram_mb INTEGER, duration_ms INTEGER NOT NULL DEFAULT 0, network_calls INTEGER NOT NULL DEFAULT 0, cache_hit INTEGER NOT NULL DEFAULT 0,
+  api_cost_usd REAL NOT NULL DEFAULT 0, api_cost_status TEXT NOT NULL CHECK (api_cost_status IN ('confirmed','estimated','unknown')),
+  energy_wh REAL, energy_status TEXT NOT NULL CHECK (energy_status IN ('measured','estimated','unknown')), outcome TEXT NOT NULL, reason TEXT
+);
+CREATE INDEX operations_at ON operations(at);
+CREATE INDEX operations_mission ON operations(mission_id);
+
+-- Trafic sortant du moteur, par jour et par hôte, refus compris.
+CREATE TABLE egress (day TEXT NOT NULL, host TEXT NOT NULL, purpose TEXT NOT NULL, allowed INTEGER NOT NULL, calls INTEGER NOT NULL, last_at TEXT NOT NULL, PRIMARY KEY (day, host, purpose, allowed)) WITHOUT ROWID;
+
+-- Dossiers de preuves, versionnés par l'empreinte du texte source.
+CREATE TABLE dossiers (pmid TEXT NOT NULL REFERENCES publications(pmid) ON DELETE CASCADE, source_hash TEXT NOT NULL, version INTEGER NOT NULL, created_at TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (pmid, source_hash, version)) WITHOUT ROWID;
+
+-- Boucle évolutive : chaque hypothèse garde ses mesures et sa décision, échecs compris.
+CREATE TABLE experiments (
+  id INTEGER PRIMARY KEY, kind TEXT NOT NULL, generation INTEGER NOT NULL DEFAULT 1, parent_id INTEGER, hypothesis TEXT NOT NULL, candidate TEXT NOT NULL, status TEXT NOT NULL,
+  baseline TEXT, development TEXT, holdout TEXT, rules_version INTEGER NOT NULL, reasons TEXT, duration_ms INTEGER, created_at TEXT NOT NULL, decided_at TEXT
+);
+CREATE INDEX experiments_kind ON experiments(kind, id DESC);
+
+-- Résultat des contrôles avant mise en service : 'ready', 'blocked', 'semantic', 'injection', 'factsheet'.
+ALTER TABLE articles ADD COLUMN gate TEXT;
+ALTER TABLE articles ADD COLUMN mode TEXT;
+`,
+  },
 ];

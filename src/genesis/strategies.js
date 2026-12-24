@@ -91,20 +91,18 @@ export class Strategies {
   }
 
   list() {
-    return this.db
-      .all("SELECT * FROM strategies ORDER BY kind, version DESC")
-      .map((r) => ({
-        id: r.id,
-        kind: r.kind,
-        version: r.version,
-        status: r.status,
-        params: json.parse(r.params),
-        metrics: json.parse(r.metrics),
-        rationale: r.rationale,
-        createdBy: r.created_by,
-        createdAt: r.created_at,
-        activatedAt: r.activated_at,
-      }));
+    return this.db.all("SELECT * FROM strategies ORDER BY kind, version DESC").map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      version: r.version,
+      status: r.status,
+      params: json.parse(r.params),
+      metrics: json.parse(r.metrics),
+      rationale: r.rationale,
+      createdBy: r.created_by,
+      createdAt: r.created_at,
+      activatedAt: r.activated_at,
+    }));
   }
 
   /** Retours utilisateur rapprochés des notes par critère au moment du classement. */
