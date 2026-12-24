@@ -19,28 +19,30 @@ Chaque note garde ses raisons, consultables dans le radar, y compris pour les pu
 
 ### Comparaison avec l'ancien moteur, sur de vraies publications
 
-Pour chacun des huit sujets, les deux moteurs ont classé les mêmes 34 à 40 notices PubMed. Leurs cinq premiers choix ont été mêlés, triés par PMID et annotés **sans savoir quel moteur les avait retenus** : 3 à publier, 2 bon candidat, 1 marginal, 0 à écarter.
+Cinq lots, 250 notices réelles, 281 annotations à l'aveugle. Sur le dernier lot, jamais vu et mesuré une seule fois : 0,825 de bons choix dans les cinq premiers contre 0,675 pour l'ancien moteur, nDCG 0,826 contre 0,714. Deux lots tirés au sort avaient d'abord montré un Genesis moins bon ; le détail, les intervalles et les défauts trouvés sont dans [BENCHMARK_REPORT](BENCHMARK_REPORT.md).
 
-| Mesure | Lot 2, avant corrections | | Lot 3, version livrée | |
-|---|---|---|---|---|
-| | Ancien | Genesis | Ancien | **Genesis** |
-| Bons choix parmi les 5 premiers | 0,800 | 0,750 | 0,775 | **0,875** |
-| Qualité de l'ordre (nDCG@5) | 0,733 | 0,848 | 0,693 | **0,913** |
-| Note moyenne du premier choix, sur 3 | 1,88 | 2,50 | 2,00 | **2,75** |
-| Choix « à publier », sur 40 | 13 | 16 | 12 | **19** |
-| Choix « à écarter », sur 40 | 0 | 2 | 4 | **1** |
+L'annotation a été faite par l'IA qui a écrit le classement, sur le titre, la revue et le type de publication. Elle ne remplace pas l'avis de spécialistes. Les notes sont dans `src/genesis/science/annotations.json` ; `node test/arena/ranking.mjs` refait la comparaison.
 
-La qualité de l'ordre est calculée sur les seules notices annotées.
+L'application s'en sert aussi : la méthode de classement ne peut évoluer qu'en faisant mieux sur les lots d'essai sans rien perdre sur les lots réservés, et vous seul l'adoptez.
 
-**Comment lire ces chiffres.** Un premier lot a montré des défauts qu'aucun essai synthétique ne révélait : protocoles sans résultat, actes de congrès, céramiques dentaires. Corrigés, ils ont laissé apparaître sur le lot 2 deux choix à écarter et une précision un peu inférieure à l'ancien moteur. Après de nouvelles corrections, le lot 3, jamais vu, a été mesuré une seule fois, sans réglage ensuite. L'annotation a été faite par la personne qui a conçu le classement, sur le titre, la revue et le type de publication. Elle ne remplace pas l'avis de spécialistes. Les annotations sont dans `test/genesis/annotations-reelles.json` ; `node test/e2e/real-ranking.js` refait la comparaison.
+## D'une étude à un article, sans rien inventer
 
-Le corpus synthétique livré avec l'application (96 notices) sert à autre chose : vérifier qu'une nouvelle pondération ne dégrade rien avant de vous être proposée. Genesis y atteint 1,00 contre 0,575 pour l'ancien moteur, mais il a servi au développement : ce chiffre n'est pas une preuve de qualité.
+1. **Dossier de preuves**, par règles : type d'étude, phase, population, effectif, groupes, critère principal, résultats avec leurs unités et intervalles, sécurité, limites, financement, liens d'intérêts. Chaque élément est relié à sa phrase. Ce que le résumé ne dit pas reste `null` et s'affiche « non indiqué ».
+2. **Article maître** en anglais, langue de la source. Chaque phrase déclare les preuves dont elle vient.
+3. **Versions française et arabe**, phrase par phrase, avec une terminologie imposée.
+4. Chaque phrase, dans chaque langue, est comparée à ses seules preuves. Fautive, elle est réécrite une fois avec le motif du refus. Encore fautive, elle est retirée des trois langues.
+5. L'article entier est contrôlé, puis un second modèle compare le sens.
+6. Trop de phrases perdues, modèle absent ou en échec : une **fiche factuelle** composée par règles, annoncée comme telle.
 
-Le coût par article validé s'affiche dans « Contrôle des coûts ». Il n'a pas été mesuré en conditions réelles, faute de clé Anthropic dans l'environnement de développement.
+Tout part en relecture. Le modèle qui écrit ne valide jamais son propre travail.
 
-## Contrôle des preuves
+### Ce qui est contrôlé phrase par phrase
 
-Entièrement par règles, sans IA :
+Nombre absent, arrondi, unité changée ou perdue, signe inversé, effectif confondu avec une durée, valeur attribuée à l'autre groupe, groupe ajouté, résultat nul changé en effet ou l'inverse, sens inversé, causalité tirée d'une étude observationnelle, médicament absent ou mal nommé, terme scientifique changé (médiane, agoniste, espèce animale, insu…), nombre écrit en lettres, phrase restée en anglais, alphabets mêlés, reprise mot à mot du résumé.
+
+## Contrôle de l'article entier
+
+Par règles, sans IA :
 
 1. chaque affirmation cite le résumé mot pour mot, sinon elle est écartée et consignée ;
 2. chaque nombre d'un article existe dans la source, avec la même unité, dans les trois langues (virgule française, chiffres arabes, nombres en lettres) ;
@@ -68,9 +70,9 @@ Les neuf familles : nombre modifié, pourcentage modifié, virgule déplacée, u
 
 Cet essai a révélé deux failles en arabe, corrigées depuis : l'abréviation du gramme n'était pas reconnue (300 mg devenu 300 g passait), et un nombre précédé de « و » échappait au contrôle.
 
-L'échantillon est petit et écrit par la même personne que les règles. La part d'articles réels bloqués à tort n'est pas connue : elle demande une clé Anthropic et une relecture de quelques dizaines d'articles. Tout article bloqué reste consultable et publiable dans « Conseil ».
+Depuis, une injection systématique fausse chaque nombre de ces articles, phrase par phrase : 168 fautes repérées sur 168, aucune des 39 phrases fidèles rejetée (`test/genesis/adversarial.test.js`). L'échantillon reste petit et écrit par la même personne que les règles.
 
-Limites : ces règles ne détectent pas une phrase fausse sans chiffre ni molécule. La relecture critique par un second passage IA, en option, cherche ce type d'erreur. Elle est désactivée par défaut car elle coûte plus cher.
+Limites : un mot précis mal choisi, sans chiffre ni terme surveillé, peut passer. C'est la raison de la relecture humaine.
 
 ## Dates et identifiants
 

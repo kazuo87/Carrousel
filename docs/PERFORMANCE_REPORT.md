@@ -1,5 +1,19 @@
 # Performances
 
+## GENESIS ZERO
+
+Rédaction locale : voir [BENCHMARK_REPORT](BENCHMARK_REPORT.md). Sur une machine sans carte graphique, à 2 cœurs, compter 2 à 7 minutes par article selon le modèle.
+
+| | |
+|---|---|
+| Couverture en 3D, 1280 × 720 | 3 à 9 secondes d'un cœur, par tranches de 25 ms pour ne rien bloquer |
+| Taille d'une couverture | 60 à 120 Ko |
+| Mémoire de l'application, cinq processus | 550 à 700 Mo (452 à 479 Mo en version 2.0) |
+| Mémoire du modèle, seulement quand il travaille | 2,9 Go (E2B) à 5,4 Go (E4B) |
+| Installeur | 134 Mo (118 Mo en version 2.0) : le moteur d'IA est inclus |
+
+Les chiffres ci-dessous datent de la version 2.0.
+
 ## Exécutable Windows
 
 Mesuré par la recette sur `windows-latest` (GitHub Actions, sans carte graphique), exécution 51397954743.
