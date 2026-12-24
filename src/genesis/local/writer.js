@@ -6,6 +6,7 @@
  *   dossier → article maître (anglais, langue des sources) → contrôle phrase à phrase → versions française et arabe,
  *   phrase par phrase → même contrôle → une phrase qui échoue deux fois disparaît des trois langues.
  */
+import { checkNuance, plainSymbols } from "../science/nuance.js";
 import { checkSentence } from "../science/context.js";
 import { COPY_LIMIT, copied } from "../science/originality.js";
 import { checkTerms, termsFor } from "../science/glossary.js";
@@ -13,7 +14,7 @@ import { extractNumbers, spelledNumber, wordsToDigits } from "../science/numbers
 import { namesDrug } from "../science/names.js";
 import { limitationNotes, studyLine } from "../science/factsheet.js";
 
-export const PROMPT_VERSION = 2;
+export const PROMPT_VERSION = 3;
 const SECTIONS = ["context", "methods", "results", "meaning"];
 export const HEADINGS = {
   context: { fr: "Le contexte", en: "Background", ar: "السياق" },
@@ -31,6 +32,9 @@ Rules:
 - Copy every number exactly, with its unit and its group. Write numbers with digits.
 - Rephrase in your own words. Do not copy an evidence sentence.
 - Keep the same certainty: "associated with" stays "associated with", "may" stays "may", no difference stays no difference.
+- Keep limits and qualifiers: "≥10" stays "at least 10", "no treatment-related adverse events" keeps "treatment-related".
+- Write "significant" only when the evidence reports a statistical test. Name a drug class only as the evidence does.
+- Plain text only: write ≥, ≤, ±, β directly, never LaTeX or $ signs.
 - One fact per sentence, 12 to 28 words.`;
 
 const sentenceSchema = (ids) => ({
@@ -75,6 +79,7 @@ Rules:
 - Keep every number, unit and comparison. Always write numbers with digits, never in words. ${lang === "fr" ? "Use a decimal comma (14,2 %)." : "Use Western digits (0-9) and a decimal point."}
 - Keep drug names, gene names and acronyms ${lang === "ar" ? "in Latin letters, exactly as written" : "unchanged, except the usual French spelling of drug names"}.
 - Keep the same certainty and the same direction (increase, decrease, no difference).
+- Plain text only: copy ≥, ≤, ±, β as they are, never LaTeX or $ signs.
 - Write natural, complete ${LANGUAGE[lang]} sentences. Never leave a sentence in English.`;
 }
 const FIELD = { fr: "french", ar: "arabic", en: "english" };
@@ -118,7 +123,7 @@ export function dedupe(rows) {
 export function flatten(master, dossier) {
   const all = dossier.assertions.map((a) => a.id);
   const clean = (t) =>
-    wordsToDigits(String(t ?? ""))
+    wordsToDigits(plainSymbols(t))
       .replace(/\s+/g, " ")
       .replace(/\s*\[A\d+(?:, ?A\d+)*\]/g, "")
       .trim();
@@ -173,6 +178,15 @@ export function judge({ text, lang, refs, slot, dossier, master = null }) {
       translation: Boolean(master),
     }),
   );
+  issues.push(
+    ...checkNuance({
+      text,
+      lang,
+      quotes: ["title", "dek"].includes(slot) ? [...quotes, dossier.source.title] : quotes,
+      source: [dossier.source.title, ...dossier.assertions.map((a) => a.quote)].join(" "),
+      master,
+    }),
+  );
   // Mot à cheval sur deux écritures : « الليسدexamfetamine ». Les particules soudées (« وPsilocybin », « بـ ») restent permises.
   if (lang === "ar" && /[\u0621-\u064a]{3,}[A-Za-z]{2,}|[A-Za-z]{2,}[\u0621-\u064a]{2,}/.test(text))
     issues.push({ severity: "critical", code: "mixed-script", value: text.match(/\S*[\u0621-\u064a]+[A-Za-z]+\S*|\S*[A-Za-z]+[\u0621-\u064a]+\S*/)?.[0] });
@@ -216,6 +230,9 @@ export function repairRequest(items, dossier, lang) {
       "mixed-script": `"${i.value}" mixes two alphabets`,
       "sign-changed": `the sign of ${i.value} is wrong: keep the minus sign of the evidence`,
       "term-lost": `write ${i.value}`,
+      "bound-lost": `keep the limit: ${i.value}`,
+      "qualifier-lost": `the evidence says "${i.value}": keep this qualifier`,
+      "significance-added": "the evidence reports no statistical test: do not write 'statistically significant'",
       "number-in-words": `write the number with digits instead of "${i.value}"`,
       "wrong-language": `not written in ${LANGUAGE[lang]}`,
       "number-lost": `these numbers are missing: ${i.value}`,

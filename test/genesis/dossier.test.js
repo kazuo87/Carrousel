@@ -267,3 +267,51 @@ test("couverture : le médicament étudié, jamais le comparateur ni le traiteme
   ];
   for (const [title, labels, expected] of cases) assert.equal(coverDrug(title, labels), expected, title);
 });
+
+test("nuances : borne, qualificatif, classe, superlatif et test statistique gardés ; aucune alerte sur une phrase fidèle", async () => {
+  const { checkNuance, temperSignificance } = await import("../../src/genesis/science/nuance.js");
+  const codes = (text, quote, lang = "en", master = null) => checkNuance({ text, lang, quotes: [quote], master }).map((i) => i.code);
+  const copd = "Participants aged ≥40 years with a smoking history of ≥10 pack-years were enrolled across 10 sites.";
+  assert.deepEqual(codes("The trial enrolled people aged 40 years or older with 10 pack-years of smoking.", copd), ["bound-lost"]);
+  assert.deepEqual(codes("The trial enrolled people aged 40 years or older with at least 10 pack-years, in 10 sites.", copd), []);
+  const master = "Patients treated for at least 12 weeks were included.";
+  assert.deepEqual(codes("Les patients traités pendant 12 semaines ont été inclus.", copd, "fr", master), ["bound-lost"]);
+  assert.deepEqual(codes("Les patients traités pendant au moins 12 semaines ont été inclus.", copd, "fr", master), []);
+  assert.deepEqual(codes("شملت الدراسة المرضى الذين عولجوا لمدة 12 أسبوعًا.", copd, "ar", master), ["bound-lost"]);
+  assert.deepEqual(codes("شملت الدراسة المرضى الذين عولجوا لمدة 12 أسبوعًا على الأقل.", copd, "ar", master), []);
+  const safe = "ST36 was safe, with no intervention-related adverse events reported.";
+  assert.deepEqual(codes("ST36 was safe and no adverse events were reported.", safe), ["qualifier-lost"]);
+  assert.deepEqual(codes("No adverse events related to the intervention were reported.", safe), []);
+  assert.deepEqual(codes("No serious adverse events occurred.", "No deaths or serious AEs occurred."), []);
+  const lag = "Nivolumab, a programmed death 1-blocking antibody, plus relatlimab, a LAG-3-blocking antibody, was studied.";
+  assert.deepEqual(codes("The study added a PD-1 inhibitor to chemotherapy.", lag), ["term-added"], "PD-1 vient de la source, « inhibiteur » non");
+  assert.deepEqual(codes("The study added relatlimab, a LAG-3-blocking antibody.", lag), []);
+  assert.deepEqual(codes("They gave the most substantial benefit.", "They provide the most robust benefit."), ["term-added"]);
+  assert.deepEqual(codes("The GFR and FEV1 were measured.", "The glomerular filtration rate and FEV₁ were measured."), []);
+  assert.equal(temperSignificance("Detection was significantly higher.", ["Detection was substantially higher."]), "Detection was markedly higher.");
+  assert.equal(temperSignificance("Detection was significantly higher.", ["Detection was higher (P<0.001)."]), "Detection was significantly higher.");
+  assert.equal(temperSignificance("No significant difference was found.", ["Groups were similar."]), "No significant difference was found.");
+});
+
+test("symboles : une notation de formule devient le signe lui-même, un montant n'est pas une formule", async () => {
+  const { plainSymbols } = await import("../../src/genesis/science/nuance.js");
+  assert.equal(plainSymbols("PD-L1 $\\ge$1% and $\\sim$0.31-fold"), "PD-L1 ≥1% and ~0.31-fold");
+  assert.equal(plainSymbols("resistance to $\\beta$-lactams"), "resistance to β-lactams");
+  assert.equal(plainSymbols('{"t":"$\\u0008eta$2M"}'.replace("\\u0008", "\b")).includes("β2M"), true);
+  assert.equal(plainSymbols("ciblant $eta$2M"), "ciblant β2M");
+  assert.equal(plainSymbols("CD34$^{+}$ cells"), "CD34⁺ cells");
+  assert.equal(plainSymbols("AU$184.0 million, or US$123.1 million"), "AU$184.0 million, or US$123.1 million");
+});
+
+test("terminologie : fautes relevées sur de vrais dossiers, dans les deux langues", async () => {
+  const { checkTerms } = await import("../../src/genesis/science/glossary.js");
+  const bad = (text, lang, reference) => checkTerms({ text, lang, reference, translation: true }).map((i) => i.code);
+  assert.ok(bad("تاريخ نسيجي غير سُمّي", "ar", "nonsquamous histology").includes("term-lost"), "« non toxique » pour « non épidermoïde »");
+  assert.deepEqual(bad("النمط النسيجي غير الحرشفي", "ar", "nonsquamous histology"), []);
+  assert.ok(bad("أكبر بكثير من الدواء الوهمي", "ar", "significantly greater than placebo").includes("term-lost"), "« beaucoup » pour « significativement »");
+  assert.deepEqual(bad("أكبر بدلالة إحصائية من الدواء الوهمي", "ar", "significantly greater than placebo"), []);
+  assert.ok(bad("les inhibiteurs et les ARA", "fr", "inhibitors and MRAs").includes("term-added"), "ARA n'est pas MRA");
+  assert.ok(bad("patients atteints d'ICFEr", "fr", "patients with HFmrEF").includes("term-added"));
+  assert.ok(bad("un IC supérieur à 95 % de 0,47", "fr", "an upper 95% CI of 0.47").includes("term-lost"));
+  assert.deepEqual(bad("Le cancer reste une préoccupation majeure.", "fr", "Cancer remains a significant public health concern."), []);
+});

@@ -1,5 +1,6 @@
 /** Enchaînement de la rédaction locale, indépendant du moteur de missions : le banc d'essai exécute le même code. */
 import { latinize, namesDrug, restoreNames } from "../science/names.js";
+import { plainSymbols, temperSignificance } from "../science/nuance.js";
 import { wordsToDigits } from "../science/numbers.js";
 import { assembleContent, complete, dedupe, failing, flatten, judge, masterRequest, repairRequest, translationRequest } from "./writer.js";
 
@@ -7,8 +8,10 @@ import { assembleContent, complete, dedupe, failing, flatten, judge, masterReque
 export async function writeMaster(dossier, generate, options = {}) {
   const log = [];
   const r = await generate({ ...masterRequest(dossier), ...options, task: "master" });
-  const spelled = (rows) => rows.map((x) => ({ ...x, text: restoreNames(x.text, dossier.drugs) }));
-  let rows = dedupe(spelled(flatten(r.data, dossier))).map((s) => ({ ...s, issues: failing(judge({ ...s, lang: "en", dossier })) }));
+  const quotesOf = (s) => [...dossier.assertions.filter((a) => s.refs.includes(a.id)).map((a) => a.quote), dossier.source.title];
+  /** Corrections sûres, faites par le code : symboles, coquilles de noms, « significatif » sans test statistique. */
+  const tidy = (s) => ({ ...s, text: temperSignificance(restoreNames(s.text, dossier.drugs), quotesOf(s)) });
+  let rows = dedupe(flatten(r.data, dossier).map(tidy)).map((s) => ({ ...s, issues: failing(judge({ ...s, lang: "en", dossier })) }));
   const bad = rows.filter((s) => s.issues.length);
   if (bad.length) {
     bad.forEach((s) => log.push({ lang: "en", slot: s.slot, stage: "first", text: s.text, issues: s.issues }));
@@ -16,11 +19,11 @@ export async function writeMaster(dossier, generate, options = {}) {
     bad.forEach((s, i) => {
       const next = fixed.data.t?.[i];
       if (!next?.text) return;
-      const candidate = {
+      const candidate = tidy({
         slot: s.slot,
-        text: restoreNames(wordsToDigits(next.text), dossier.drugs).replace(/\s+/g, " ").trim(),
+        text: wordsToDigits(plainSymbols(next.text)).replace(/\s+/g, " ").trim(),
         refs: ["title", "dek"].includes(s.slot) ? s.refs : (next.refs ?? s.refs),
-      };
+      });
       Object.assign(s, candidate, { issues: failing(judge({ ...candidate, lang: "en", dossier })) });
     });
   }
@@ -47,9 +50,10 @@ export async function translateRows(rows, lang, dossier, generate, options = {})
     task: `translate-${lang}`,
   });
   const clean = (text, master) => {
-    const t = String(text ?? "")
-      .replace(/\s+/g, " ")
-      .trim();
+    let t = plainSymbols(text).replace(/\s+/g, " ").trim();
+    // Ponctuation finale : comme dans la phrase d'origine.
+    if (t && /[.]$/.test(master) && !/[.!?…؟]$/.test(t)) t += ".";
+    if (!/[.]$/.test(master)) t = t.replace(/\.$/, "");
     const named = dossier.drugs.filter((d) => namesDrug(master, d));
     return restoreNames(lang === "ar" ? latinize(t, named) : t, named, dossier.drugs);
   };
