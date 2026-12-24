@@ -100,6 +100,12 @@ export class LlamaServer {
       windowsHide: true,
     });
     this.child = child;
+    // Priorité basse : l'ordinateur reste fluide pour la personne qui s'en sert.
+    try {
+      os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+    } catch {
+      /* refusé par le système : priorité normale */
+    }
     this.ready = false;
     let output = "";
     const keep = (d) => {

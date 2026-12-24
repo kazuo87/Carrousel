@@ -158,6 +158,7 @@ test("mesures réelles : mémoire et processeur du moteur, inventaire de l'ordin
     assert.ok(r.ram.totalMb > 500 && r.cpu.threads > 0 && r.disk.freeMb > 0 && r.tier);
     assert.ok(Array.isArray(r.unknown), "ce que la machine ne dit pas est listé, jamais inventé");
     if (process.platform === "win32") {
+      assert.ok(r.complete, "relevé écourté");
       assert.ok(r.cpu.cores > 0, JSON.stringify(r));
       assert.match(r.os, /Windows/);
     }
@@ -166,4 +167,33 @@ test("mesures réelles : mémoire et processeur du moteur, inventaire de l'ordin
     process.env.PATH = path0;
     await close();
   }
+});
+
+test("inventaire écourté : ce qui a été mesuré est gardé, le reste est inconnu", async () => {
+  const { readWindows, tierOf } = await import("../../src/genesis/resources.js");
+  const base = () => ({
+    os: "Windows_NT",
+    cpu: { name: "x", cores: null, threads: 8, mhz: null, load: null },
+    ram: { totalMb: 7900 },
+    gpu: [],
+    disk: null,
+    energy: { watts: null },
+  });
+  const lines = [
+    '{"v":[{"Name":"NVIDIA GeForce RTX 3060","DriverVersion":"31","Bytes":"12884901888"}],"k":"vram"}',
+    '{"k":"power","v":"GUID : 381b (Utilisation normale)"}',
+    '{"k":"cpu","v":{"value":[{"Name":"Intel i7","NumberOfCores":6,"MaxClockSpeed":2600}],"Count":1}}',
+    '{"k":"os","v":{"Caption":"Microsoft Windows 11","Vers',
+  ];
+  const r = base();
+  readWindows(lines.join("\r\n"), r);
+  assert.deepEqual(
+    [r.gpu[0].name, r.gpu[0].vramMb, r.cpu.cores, r.powerPlan, r.os],
+    ["NVIDIA GeForce RTX 3060", 12288, 6, "Utilisation normale", "Windows_NT"],
+  );
+  // PowerShell muet : la mémoire connue sans lui suffit à conseiller un modèle adapté.
+  const none = base();
+  readWindows("", none);
+  assert.equal(none.cpu.cores, null);
+  assert.equal(tierOf(none), "small");
 });

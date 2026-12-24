@@ -24,6 +24,7 @@ import {
 } from "./ai/prompts.js";
 import { buildSimilarity, rankAll } from "./science/ranking.js";
 import { classifyStudy, findComparisons, retractionStatus, sampleSize } from "./science/study.js";
+import { coverDrug } from "./science/names.js";
 import { entityId, extractEntities } from "./science/entities.js";
 import { revisionNotes, verifyArticle, verifyClaims } from "./science/evidence.js";
 import { themeFor } from "./visual/studio.js";
@@ -639,16 +640,16 @@ export const MISSION_TYPES = [
         });
         return { image: { ...image, nature: "conceptual" }, alts };
       }
-      // La molécule du titre, si PubChem en donne la structure ; sinon une évocation du domaine, annoncée comme telle.
+      // La molécule étudiée, nommée dans le titre, si PubChem en donne la structure ; sinon une évocation du domaine, annoncée comme telle.
       const drugs = extractEntities(record)
         .entities.filter((e) => ["drug", "peptide"].includes(e.type))
         .map((e) => e.label);
-      const named = drugs.filter((d) => record.title.toLowerCase().includes(d.toLowerCase()));
+      const subject = coverDrug(record.title, drugs);
       const image = await ctx.use("image.paint", {
         id: `pmid-${ctx.inputs.pmid}`,
         seed: ctx.inputs.pmid,
-        topic: { theme: themeFor(named.length ? named : drugs, topic), hue: topic.hue },
-        compound: ctx.atlas.compoundFor(named),
+        topic: { theme: themeFor(subject ? [subject] : drugs, topic), hue: topic.hue },
+        compound: subject ? ctx.atlas.compoundFor([subject]) : null,
       });
       return { image, alts: image.alts };
     },

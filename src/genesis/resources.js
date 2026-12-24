@@ -11,20 +11,25 @@ import path from "node:path";
 export const POWERSHELL =
   process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : "powershell";
 
-const run = (cmd, args, timeout = 25_000) =>
-  new Promise((resolve) => execFile(cmd, args, { timeout, windowsHide: true, maxBuffer: 4_000_000 }, (err, stdout) => resolve(err ? null : String(stdout))));
+/** Ce qui a été écrit avant une erreur ou un délai dépassé est gardé. */
+const run = (cmd, args, timeout) =>
+  new Promise((resolve) =>
+    execFile(cmd, args, { timeout, windowsHide: true, maxBuffer: 4_000_000 }, (err, stdout) => resolve({ text: String(stdout ?? ""), complete: !err })),
+  );
 
+// Une ligne JSON par mesure, des plus rapides aux plus lentes : sur un ordinateur occupé, les dernières peuvent manquer
+// sans faire perdre les premières.
 const WINDOWS = `
 $ErrorActionPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8
-$cpu=Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed,LoadPercentage
-$o=Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,OSArchitecture,TotalVisibleMemorySize,FreePhysicalMemory
-$g=@(Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,Status)
-$v=@(Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*' | ForEach-Object { [pscustomobject]@{ Name=$_.DriverDesc; Bytes=[string]$_.'HardwareInformation.qwMemorySize' } })
-$b=@(Get-CimInstance Win32_Battery | Select-Object BatteryStatus,EstimatedChargeRemaining)
-$e=(Get-Counter '\\Energy Meter(*)\\Power' -MaxSamples 1).CounterSamples | Select-Object InstanceName,CookedValue
-$p=(powercfg /getactivescheme)
-$t=@(Get-CimInstance -Namespace root/wmi MSAcpi_ThermalZoneTemperature | ForEach-Object { [math]::Round($_.CurrentTemperature/10-273.15,1) })
-[pscustomobject]@{ cpu=@($cpu); os=$o; gpu=$g; vram=$v; battery=$b; energy=@($e); power=[string]$p; temperature=$t } | ConvertTo-Json -Depth 4 -Compress`;
+function Dire($k,$v) { [Console]::Out.WriteLine((@{k=$k;v=$v} | ConvertTo-Json -Depth 4 -Compress)); [Console]::Out.Flush() }
+Dire 'vram' @(Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*' | ForEach-Object { [pscustomobject]@{ Name=$_.DriverDesc; DriverVersion=$_.DriverVersion; Bytes=[string]$_.'HardwareInformation.qwMemorySize' } })
+Dire 'power' ([string](powercfg /getactivescheme))
+Dire 'cpu' @(Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed,LoadPercentage)
+Dire 'os' (Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,OSArchitecture)
+Dire 'battery' @(Get-CimInstance Win32_Battery | Select-Object BatteryStatus,EstimatedChargeRemaining)
+Dire 'gpu' @(Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,Status)
+Dire 'temperature' @(Get-CimInstance -Namespace root/wmi MSAcpi_ThermalZoneTemperature | ForEach-Object { [math]::Round($_.CurrentTemperature/10-273.15,1) })
+Dire 'energy' @((Get-Counter '\\Energy Meter(*)\\Power' -MaxSamples 1).CounterSamples | Select-Object InstanceName,CookedValue)`;
 
 /** @returns {Promise<object>} inventaire ; `unknown` liste ce que la machine n'a pas donné. */
 export async function scanResources({ dataDir } = {}) {
@@ -65,12 +70,22 @@ export async function scanResources({ dataDir } = {}) {
 }
 
 async function windows(out) {
-  const text = await run(POWERSHELL, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", WINDOWS]);
-  let d;
-  try {
-    d = JSON.parse(text);
-  } catch {
-    return;
+  const { text, complete } = await run(POWERSHELL, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", WINDOWS], 80_000);
+  out.complete = complete;
+  readWindows(text, out);
+}
+
+/** Lit les lignes reçues, même si les dernières manquent ou si la dernière est coupée. */
+export function readWindows(text, out) {
+  const d = {};
+  for (const line of text.split(/\r?\n/)) {
+    try {
+      const { k, v } = JSON.parse(line);
+      // PowerShell 5 enveloppe parfois un tableau : {"value": [...], "Count": n}.
+      d[k] = Array.isArray(v?.value) && "Count" in v ? v.value : v;
+    } catch {
+      /* ligne vide ou coupée */
+    }
   }
   const cpu = [d.cpu].flat().filter(Boolean);
   if (cpu.length)
@@ -82,8 +97,8 @@ async function windows(out) {
     });
   if (d.os) out.os = `${d.os.Caption} ${d.os.Version} ${d.os.OSArchitecture}`;
   const vram = [d.vram].flat().filter(Boolean);
-  out.gpu = [d.gpu]
-    .flat()
+  // Sans réponse de WMI, le registre donne déjà le nom et la mémoire des cartes.
+  out.gpu = (d.gpu === undefined ? vram : [d.gpu].flat())
     .filter((g) => g?.Name)
     .map((g) => {
       const bytes = Number(vram.find((v) => v.Name === g.Name && v.Bytes)?.Bytes);
@@ -105,7 +120,7 @@ async function windows(out) {
 }
 
 async function nvidia(out) {
-  const text = await run(
+  const { text } = await run(
     "nvidia-smi",
     ["--query-gpu=name,driver_version,memory.total,memory.free,power.draw,temperature.gpu", "--format=csv,noheader,nounits"],
     8_000,

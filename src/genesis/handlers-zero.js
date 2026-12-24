@@ -8,6 +8,7 @@ import { PermanentError } from "./missions.js";
 import { buildDossier, DOSSIER_VERSION } from "./science/dossier.js";
 import { factSheet } from "./science/factsheet.js";
 import { namesDrug } from "./science/names.js";
+import { tierOf } from "./resources.js";
 import { classifyStudy } from "./science/study.js";
 import { verifyArticle } from "./science/evidence.js";
 import { semanticCheck } from "./science/semantic.js";
@@ -56,13 +57,21 @@ export const ZERO_TYPES = [
     agent: "council.surveyor",
     role: "resource-scan",
     priority: 3,
-    deadlineMs: 60_000,
+    deadlineMs: 120_000,
     maxAttempts: 2,
     objective: () => "Relever les ressources de l'ordinateur",
     async run(ctx) {
       return ctx.use("resources.scan");
     },
     commit: (ctx, r) => {
+      // Relevé écourté sur un ordinateur occupé : le matériel, lui, n'a pas changé depuis le dernier relevé complet.
+      const last = r.complete === false ? ctx.kv("resources") : null;
+      if (last) {
+        if (!r.gpu.length) r.gpu = last.gpu;
+        r.cpu.cores ??= last.cpu.cores;
+        r.unknown = r.unknown.filter((x) => !(x === "gpu" && r.gpu.length) && !(x === "cpu.cores" && r.cpu.cores));
+        r.tier = tierOf(r);
+      }
       ctx.kv("resources", r);
       ctx.emit("resources.scanned", { tier: r.tier, freeMb: r.ram.freeMb });
     },

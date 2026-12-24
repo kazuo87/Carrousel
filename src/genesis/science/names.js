@@ -12,6 +12,25 @@ export function studiedDrugs(labels, { title, abstract }) {
   return [...real.filter((l) => has(title, l)), ...real.filter((l) => !has(title, l))];
 }
 
+const COMPARED =
+  /(?:\b(?:versus|vs\.?|against|over|compared (?:with|to)|alternative to|switch(?:ing|ed)? from)|\b(?:after|following|despite|failure of|failing|resistan(?:ce|t) to|refractory to|response to|intoleran(?:ce|t) (?:of|to)|treated with|receiving|background))\s+(?:[\w-]+\s+)?$/i;
+const BACKGROUND = /^[- ](?:refractory|resistan|na[iï]ve|intoleran|experienced|pre-?treated|treated|induced|associated|exposed|inadequate|failure)/i;
+/**
+ * Le médicament que la couverture peut montrer : le premier du titre qui soit étudié. Un comparateur ou un traitement
+ * de fond n'est jamais choisi, même s'il est le seul dont on connaisse la structure.
+ */
+export function coverDrug(title, labels) {
+  const at = (l) => title.toLowerCase().indexOf(l.toLowerCase());
+  const found = labels.filter((l) => at(l) >= 0).sort((a, b) => at(a) - at(b) || b.length - a.length);
+  return (
+    found.find((l) => {
+      const before = title.slice(0, at(l));
+      // « biosimilar versus reference adalimumab » : c'est la même molécule des deux côtés.
+      return (/\breference\s+$/i.test(before) || !COMPARED.test(before)) && !BACKGROUND.test(title.slice(at(l) + l.length));
+    }) ?? null
+  );
+}
+
 const fold = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 /** Le nom est-il présent, dans l'orthographe de la langue ? « Insulin degludec » vaut « insuline dégludec ». */
 export function namesDrug(text, drug) {

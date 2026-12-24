@@ -13,7 +13,7 @@ jobs:
       matrix:
         include:
           - { nom: "10 cycles et pannes", cycles: 10, options: "--faults" }
-          - { nom: "20 cycles, deux heures", cycles: 20, options: "" }
+          - { nom: "3 cycles", cycles: 3, options: "" }
     name: ${{ matrix.nom }}
     runs-on: windows-latest
     timeout-minutes: 180

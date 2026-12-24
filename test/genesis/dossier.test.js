@@ -254,3 +254,16 @@ test("fautes réelles des petits modèles, relevées sur de vraies publications 
     "Donepezil",
   ]);
 });
+
+test("couverture : le médicament étudié, jamais le comparateur ni le traitement de fond", async () => {
+  const { coverDrug } = await import("../../src/genesis/science/names.js");
+  const cases = [
+    ["Efficacy of Biosimilar versus Reference Adalimumab in Methotrexate-Refractory Rheumatoid Arthritis", ["Methotrexate", "Adalimumab"], "Adalimumab"],
+    ["Belzutifan versus Everolimus in advanced renal-cell carcinoma", ["Everolimus", "Belzutifan"], "Belzutifan"],
+    ["Outcomes compared with sunitinib in kidney cancer", ["Sunitinib"], null],
+    ["Second-line therapy after osimertinib in lung cancer", ["Osimertinib"], null],
+    ["Preclinical efficacy of DNDI-6148 in Chagas disease", ["DNDI-6148"], "DNDI-6148"],
+    ["Semaglutide and cagrilintide in obesity", ["Cagrilintide", "Semaglutide"], "Semaglutide"],
+  ];
+  for (const [title, labels, expected] of cases) assert.equal(coverDrug(title, labels), expected, title);
+});

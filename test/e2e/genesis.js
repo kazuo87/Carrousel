@@ -118,6 +118,17 @@ try {
     live ? "recherche PubMed réelle" : "cycle complet",
     `${state.counts.review} article(s) à relire, ${state.counts.publications} publications lues, ${state.counts.relations} relations, huit civilisations actives`,
   );
+  let machine = null;
+  for (let i = 0; i < 100 && !machine; i++) {
+    machine = (await api(app, "/api/economy")).resources;
+    if (!machine) await sleep(1000);
+  }
+  assert.ok(machine?.ram.totalMb > 0 && machine.tier, "inventaire de l'ordinateur absent");
+  report.machine = machine;
+  step(
+    "inventaire de l'ordinateur",
+    `${machine.os}, ${machine.cpu.cores ?? "?"} cœurs, ${machine.ram.totalMb} Mo, complet : ${machine.complete ?? "—"}, inconnus : ${machine.unknown}`,
+  );
   const health = await api(app, "/api/health");
   report.sources = health.sources.map(({ label, ok, failed, avgMs, lastError }) => ({ label, ok, failed, avgMs, lastError }));
   assert.equal(health.database.integrity, "ok");

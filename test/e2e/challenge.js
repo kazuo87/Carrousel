@@ -85,6 +85,7 @@ try {
   }
   report.resources = beforeRun.resources;
   say("ordinateur", beforeRun.resources);
+  assert.ok(beforeRun.resources?.tier, "inventaire de l'ordinateur absent");
   const begin = Date.now();
   const total = cycles * minutes * 60_000;
   let ran = 0;
