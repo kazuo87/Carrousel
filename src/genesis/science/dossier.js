@@ -225,11 +225,16 @@ function measured({ quote, values }) {
     .at(-1);
   const subject = clause
     .split(/\b(?:was|were|is|are|occurred|developed|reached|improved|decreased|increased|declined|reduced|fell|rose|had|did|in|of (?=\d))\b/)[0]
-    .replace(/^(?:the|in|a|an|and)\s+/i, "")
-    .replace(/[,\s]+$/, "")
+    .split(/,\s/)
+    .at(-1)
+    .replace(/\([^)]*$/, "")
+    .replace(/^(?:the|in|a|an|and|or|significantly|lower|higher|greater|reduced|increased)\s+/i, "")
+    .replace(/[,(\s]+$/, "")
     .trim();
-  const words = subject.split(/\s+/).length;
-  return subject.length > 3 && words <= 12 && !/^(?:respectively|there|these|this|it|they|we|patients)$/i.test(subject) ? subject : null;
+  // Un intitulé de graphique nomme une mesure ; « GLP-1 RA use » nomme un groupe et tromperait.
+  const measure =
+    /\b(?:rates?|survival|responses?|events?|risk|scores?|change|levels?|incidence|mortality|time|duration|remission|hba1c|weight|pain|infections?|recurrence|proportion|antibod\w+|end ?points?|outcomes?|clearance|concentrations?|half-life|toxicity|results?|hospitali[sz]ations?|deaths?|relapses?|progression|acr20|bmi|pressure|acuity|ideation)\b/i;
+  return subject.length > 3 && subject.split(/\s+/).length <= 10 && measure.test(subject) ? subject : null;
 }
 
 /** Empreinte du texte source : toute correction de la notice invalide ce qui en a été tiré. */

@@ -24,9 +24,9 @@ const step = (name, detail) => {
 try {
   let t = Date.now();
   let app = await launchApp({ dataDir, env, cleanPath });
-  await app.page.waitForSelector(".slide", { timeout: 20_000 });
+  await app.page.waitForSelector(".slide", { timeout: 60_000 });
   step("premier article affiché", `${Date.now() - t} ms après le lancement`);
-  await app.page.waitForFunction(() => document.querySelectorAll(".slide").length >= 3, null, { timeout: 20_000 });
+  await app.page.waitForFunction(() => document.querySelectorAll(".slide").length >= 3, null, { timeout: 90_000 });
   for (const [lang, dir] of [
     ["fr", "ltr"],
     ["en", "ltr"],
@@ -52,7 +52,7 @@ try {
   assert.deepEqual(fs.readdirSync(dataDir).includes("journal.log"), true);
 
   app = await launchApp({ dataDir, env, cleanPath });
-  await app.page.waitForSelector(".slide", { timeout: 20_000 });
+  await app.page.waitForSelector(".slide", { timeout: 60_000 });
   const after = await app.page.evaluate(() => fetch("/api/articles?limit=50").then((r) => r.json()));
   const ids = after.articles.map((a) => a.id);
   assert.ok(

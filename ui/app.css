@@ -126,6 +126,7 @@ svg text { font-family: var(--ui); fill: var(--soft); } svg { display: block; ma
 .json { max-height: 320px; overflow: auto; font: 13px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; } .log { font-size: 14px; } .log li { display: grid; grid-template-columns: 62px 1fr; gap: 10px; padding: 5px 0; border-top: 1px solid var(--hair); }
 
 /* GENESIS ZERO */
+.strip { align-items: flex-start; }
 section > p > .mark, .models .mark { white-space: normal; }
 .flowcols { columns: 2 340px; column-gap: 48px; } .flowcols > * { break-inside: avoid; } .flowcols > div > section:last-child { margin-bottom: 44px; }
 .note.review { display: block; } .note.review .mark { font-weight: 600; } .note ul { margin-top: 6px; } .note li { padding: 4px 0; }

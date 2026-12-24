@@ -3,6 +3,8 @@
  * L'échelle distingue recherche clinique et préclinique : une étude animale n'est pas « mauvaise », elle répond à
  * une autre question. Le classement en tient compte.
  */
+import { wordsToDigits } from "./numbers.js";
+
 export const STUDY_TYPES = {
   meta: { class: "synthesis", level: 5 },
   systematic: { class: "synthesis", level: 5 },
@@ -93,16 +95,18 @@ export function retractionStatus(record) {
 
 /** Taille d'échantillon annoncée, quand le résumé la donne explicitement. */
 export function sampleSize(text) {
-  const t = String(text ?? "");
+  // « Fifty-nine adults received… » : un effectif placé en tête de phrase s'écrit en lettres.
+  const t = wordsToDigits(String(text ?? ""));
   const patterns = [
     /\b(?:total of|enrolled|randomi[sz]ed|randomly assigned|included|recruited|assigned|treated|analy[sz]ed)\s+(?:a total of\s+)?(\d{1,3}(?:,\d{3})+|\d{2,6})\s+(?:\w+[\s-]){0,4}?(?:patients|participants|adults|children|women|men|individuals|volunteers|subjects|infants|people)\b/i,
     /\b(\d{1,3}(?:,\d{3})+|\d{2,6})\s+(?:\w+[\s-]){0,4}?(?:patients|participants|adults|children|women|men|individuals|volunteers|subjects|infants|people)\b[^.;]{0,160}?\b(?:were (?:randomi[sz]ed|randomly assigned|enrolled|included|assigned|recruited|analy[sz]ed|treated)|underwent|received|completed)\b/i,
     /\bN\s*=\s*(\d{1,3}(?:,\d{3})+|\d{2,6})\b/,
   ];
-  for (const re of patterns) {
-    const m = t.match(re);
-    if (m) return { value: Number(m[1].replace(/,/g, "")), quote: m[0] };
-  }
+  for (const re of patterns)
+    for (const m of t.matchAll(new RegExp(re.source, `${re.flags.replace("g", "")}g`)))
+      // « 29 of these participants had received… » décrit un sous-groupe, pas l'étude.
+      if (!/^\d[\d,]*\s+of\s+(?:these|the|those|them|whom)\b/i.test(m[0].slice(m[0].indexOf(m[1]))))
+        return { value: Number(m[1].replace(/,/g, "")), quote: m[0] };
   return null;
 }
 

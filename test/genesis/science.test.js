@@ -367,3 +367,12 @@ test("famille du médicament : un biologique est reconnu par son nom, un mot ord
   ])
     assert.ok(rel(title, topic) < 0.25, `${title} : ${rel(title, topic)}`);
 });
+
+test("effectif écrit en lettres, sous-groupe écarté", () => {
+  assert.equal(
+    sampleSize("Fifty-nine adults with AUD received a single dose. During the preceding phase, 29 of these participants had received psilocybin.").value,
+    59,
+  );
+  assert.equal(sampleSize("In the prior phase, 29 of these participants received placebo. We enrolled 412 patients.").value, 412);
+  assert.equal(sampleSize("Five hundred twenty-six adults were randomized.").value, 526);
+});
