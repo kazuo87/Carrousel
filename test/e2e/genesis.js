@@ -90,12 +90,13 @@ try {
 
   // Articles réels du moteur, avec leur parcours complet.
   const wanted = live ? 3 : 4;
-  const limit = Date.now() + (live ? 240_000 : 60_000);
+  const limit = Date.now() + (live ? 240_000 : 120_000);
   let state;
   do {
     await sleep(1000);
     state = await api(app, "/api/genesis/state");
-  } while (state.counts.review < wanted && Date.now() < limit);
+    // Les huit civilisations travaillent à des priorités différentes : on leur laisse le temps d'intervenir toutes.
+  } while ((state.counts.review < wanted || state.civilizations.some((c) => c.founding && !c.stats.completed)) && Date.now() < limit);
   assert.ok(state.counts.review >= 1, `aucun article : ${JSON.stringify(state.missions)}`);
   // Réglages d'origine : politique stricte, aucun modèle installé, rien de publié sans accord.
   assert.equal(state.policy, "ZERO_API_STRICT");
