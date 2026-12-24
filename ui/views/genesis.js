@@ -4,7 +4,7 @@ import { get, send } from "../lib/api.js";
 import { t, plural } from "../lib/i18n.js";
 import { num, usd, time } from "../lib/format.js";
 import { app } from "../lib/app.js";
-import { civName, figure, version } from "../lib/parts.js";
+import { civName, figure, version, waitText } from "../lib/parts.js";
 
 const HOME = {
   council: "council",
@@ -90,6 +90,7 @@ export default {
             latest
               ? h("p", {}, h("span", { class: "soft small" }, t("genesis.latest")), h("a", { href: `#/carrousel?id=${latest.id}` }, version(latest).title))
               : h("p", {}, t("genesis.firstrun")),
+            s.local.waiting ? h("p", { class: "small", style: { "margin-top": "8px" } }, waitText(s.local.waiting)) : null,
             // Première ouverture : la seule action qui change la qualité des articles.
             s.policy === "ZERO_API_STRICT" && !s.local.ready && !s.local.installing
               ? h("p", { style: { "margin-top": "8px" } }, h("a", { href: "#/settings" }, t("genesis.installModel")))

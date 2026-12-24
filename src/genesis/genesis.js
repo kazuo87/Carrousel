@@ -293,16 +293,18 @@ export class Genesis {
 
   /** Plafonds locaux : la mission attend, elle n'est ni perdue ni confiée à un service distant. */
   localGate() {
-    const wait = (message) => new PauseSignal("resources", message);
-    if (!this.settings.get("localEnabled")) throw wait("calcul local suspendu par l'utilisateur");
-    if (this.onBattery && this.settings.get("pauseOnBattery")) throw wait("ordinateur sur batterie");
-    if (this.localHours() >= this.settings.get("localMaxHoursPerDay")) throw wait("temps de calcul local du jour épuisé");
+    // Un code et ses valeurs : l'interface l'écrit dans la langue de l'utilisateur.
+    const wait = (code) => new PauseSignal("resources", `wait:${code}`);
+    if (!this.settings.get("localEnabled")) throw wait("off");
+    if (this.onBattery && this.settings.get("pauseOnBattery")) throw wait("battery");
+    if (this.localHours() >= this.settings.get("localMaxHoursPerDay")) throw wait("hours");
     const temperature = this.kv("resources")?.temperatureC;
-    if (temperature > 92) throw wait(`température élevée (${temperature} °C)`);
+    if (temperature > 92) throw wait(`temperature:${Math.round(temperature)}`);
     const model = this.local.model;
     const free = os.freemem() / 1_048_576;
-    if (model?.ramMb && !this.local.status().running && free < model.ramMb)
-      throw wait(`mémoire libre insuffisante (${Math.round(free)} Mo pour ${model.ramMb} Mo)`);
+    // Les poids sont lus depuis le disque à la demande : 70 % de la mémoire annoncée suffisent pour démarrer.
+    const need = Math.round((model?.ramMb ?? 0) * 0.7);
+    if (need && !this.local.status().running && free < need) throw wait(`memory:${Math.round(free)}:${need}`);
   }
 
   async generateLocally({ task = "generate", ...request }, { mission, signal }) {

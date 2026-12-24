@@ -2,7 +2,7 @@
 import { h, append, button } from "./dom.js";
 import { get, send } from "./api.js";
 import { t, has, pick, plural } from "./i18n.js";
-import { num, pct, usd, time, dateTime, date, ago } from "./format.js";
+import { num, pct, usd, time, dateTime, date, ago, bytes } from "./format.js";
 import { paintOrganism } from "./organism.js";
 import { app } from "./app.js";
 
@@ -34,6 +34,13 @@ const VERDICT = { verified: "ok", extract: "ok", factsheet: "ok", published: "ok
 export const verdictMark = (v) => mark(VERDICT[v] ?? "", outcomeName(v));
 
 /** Où en est un article qui attend une décision. */
+/** « wait:memory:3100:4340 » → « mémoire libre insuffisante : 3,0 Go, il en faut 4,2 Go ». */
+export function waitText(error) {
+  const [prefix, code, a, b] = String(error ?? "").split(":");
+  if (prefix !== "wait" || !has(`wait.${code}`)) return error;
+  const show = (x) => (code === "memory" ? bytes(Number(x) * 1048576) : x);
+  return t(`wait.${code}`, { a: show(a), b: show(b) });
+}
 export const gateMark = (gate) => mark({ ready: "ok", factsheet: "ok", blocked: "bad", injection: "bad" }[gate] ?? "hold", t(`gate.${gate ?? "blocked"}`));
 export const imageCaption = (image) =>
   image.nature === "structure" && image.subject
@@ -560,7 +567,7 @@ export async function openMission(id) {
   app.inspect(missionName(m.type), [
     h("p", {}, stateMark(m.state)),
     m.state === "PAUSED" && has(`pause.${m.reason}`) ? h("p", { class: "note", style: { "margin-top": "12px" } }, t(`pause.${m.reason}`)) : null,
-    m.error ? h("p", { class: "note", style: { "margin-top": "12px" } }, m.error) : null,
+    m.error ? h("p", { class: "note", style: { "margin-top": "12px" } }, waitText(m.error)) : null,
     m.state === "RETRYING" && m.notBefore ? h("p", { class: "soft" }, t("missions.nextTry", { when: ago(m.notBefore) })) : null,
     live
       ? h(

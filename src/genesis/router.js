@@ -52,7 +52,12 @@ export function createGenesisRouter(g) {
         treasury: (({ limits, spent, remaining, day }) => ({ limits, spent, remaining, day }))(g.treasury.summary(1)),
         resources: g.kv("resources") ?? null,
         policy: g.governor.strict ? "ZERO_API_STRICT" : "CAPPED_CLOUD",
-        local: { ...g.local.status(), enabled: g.settings.get("localEnabled"), installing: g.install.job?.id ?? null },
+        local: {
+          ...g.local.status(),
+          enabled: g.settings.get("localEnabled"),
+          installing: g.install.job?.id ?? null,
+          waiting: g.db.get("SELECT error FROM missions WHERE state = 'PAUSED' AND reason = 'resources' LIMIT 1")?.error ?? null,
+        },
         ai: { status: g.ai.status(), provider: g.ai.provider.id, model: g.settings.get("modelWriting") },
         scheduler: g.scheduler?.status() ?? null,
         civilizations: g.registry.list({ day: g.archive.today() }),

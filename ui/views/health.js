@@ -3,7 +3,7 @@ import { get, send, desktop } from "../lib/api.js";
 import { t } from "../lib/i18n.js";
 import { num, ago, bytes, time, seconds } from "../lib/format.js";
 import { app } from "../lib/app.js";
-import { facts, head, link, mark, table } from "../lib/parts.js";
+import { facts, head, link, mark, table, waitText } from "../lib/parts.js";
 
 const mb = (n) => bytes(n * 1048576);
 /** Ce que l'ordinateur dit de lui-même. Ce qu'il tait est écrit, pas deviné. */
@@ -106,6 +106,7 @@ export default {
               : l.ready
                 ? mark(l.running ? "run" : "ok", t(l.running ? "local.running" : "local.ready", { model: l.model }))
                 : mark("hold", t("local.absent")),
+            l.waiting ? h("p", { class: "small", style: { "margin-top": "8px" } }, mark("hold", waitText(l.waiting))) : null,
           ),
           h("h2", { style: { "margin-bottom": "14px" } }, t("health.ai")),
           h(

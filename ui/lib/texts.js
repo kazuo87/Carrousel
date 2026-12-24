@@ -693,6 +693,11 @@ export const TEXTS = {
   "arm.biosimilar": ["biosimilaire", "biosimilar", "المماثل الحيوي"],
 
   "ai.zero-policy": ["inactive : politique « zéro dépense »", "inactive: zero-spending policy", "غير نشطة: سياسة «صفر إنفاق»"],
+  "wait.off": ["rédaction suspendue dans les réglages", "writing paused in settings", "الكتابة موقوفة في الإعدادات"],
+  "wait.battery": ["ordinateur sur batterie : la rédaction reprendra sur secteur", "computer on battery: writing resumes on mains power", "الحاسوب على البطارية: تُستأنف الكتابة عند وصل الكهرباء"],
+  "wait.hours": ["temps de calcul du jour épuisé", "today's computing time is used up", "استُنفد وقت الحوسبة اليومي"],
+  "wait.temperature": ["ordinateur trop chaud ({a} °C)", "computer too hot ({a} °C)", "الحاسوب ساخن جدًا ({a} °م)"],
+  "wait.memory": ["mémoire libre insuffisante : {a}, il en faut {b}. Fermez des applications.", "not enough free memory: {a}, {b} needed. Close some applications.", "الذاكرة المتاحة غير كافية: {a} والمطلوب {b}. أغلق بعض التطبيقات."],
   "local.title": ["Modèle local", "Local model", "النموذج المحلي"],
   "local.ready": ["prêt : {model}", "ready: {model}", "جاهز: {model}"],
   "local.running": ["au travail : {model}", "working: {model}", "يعمل: {model}"],
