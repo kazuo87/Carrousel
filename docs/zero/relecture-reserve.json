@@ -1,0 +1,253 @@
+{
+  "objet": "Relecture phrase par phrase des 22 dossiers réservés, Gemma 4 E4B, version 0067845",
+  "relu_par": "l'IA qui a écrit le code, pas une personne du métier",
+  "critere": "erreur importante : un lecteur serait trompé sur un fait scientifique ou un terme clé. Les maladresses de style et les omissions ne sont pas comptées.",
+  "critiques": "nombre inventé, effet inversé, groupes échangés, citation inexistante : 0 sur 22",
+  "dossiers_avec_erreur_importante": {
+    "total": 22,
+    "en": 6,
+    "fr": 7,
+    "ar": 15
+  },
+  "details": {
+    "42861485": [],
+    "42912669": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "« significativement » rendu par « beaucoup » : la portée statistique se perd",
+        "controle": "terme strict"
+      }
+    ],
+    "42912700": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "« significativement » rendu par « beaucoup » : la portée statistique se perd",
+        "controle": "terme strict"
+      },
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "infections à méningocoque rendues par « infections des méninges »",
+        "controle": "terme strict"
+      }
+    ],
+    "42914698": [],
+    "42917241": [],
+    "42918419": [
+      {
+        "langues": [
+          "en",
+          "fr",
+          "ar"
+        ],
+        "erreur": "chapeau : « inhibiteur de PD-1/L1 » ajouté, alors que l'étude ajoute un anti-LAG-3",
+        "controle": "mot de classe absent de la source"
+      },
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "« non épidermoïde » rendu par « non toxique »",
+        "controle": "terme strict"
+      },
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "mélanome rendu par « cancer de la peau »",
+        "controle": "terme strict"
+      }
+    ],
+    "42919155": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "« significativement » rendu par « beaucoup » : la portée statistique se perd",
+        "controle": "terme strict"
+      },
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "potentiel zêta rendu par « potentiel huileux », « multirésistant » affaibli",
+        "controle": "terme strict"
+      }
+    ],
+    "42919676": [],
+    "42919823": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "phase de consolidation rendue par « unification »",
+        "controle": "terme strict"
+      }
+    ],
+    "42920001": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "« significativement » rendu par « beaucoup » : la portée statistique se perd",
+        "controle": "terme strict"
+      },
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "« profil de sécurité » rendu par « dossier de police »",
+        "controle": "terme strict"
+      }
+    ],
+    "42920050": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "« significativement » rendu par « beaucoup » : la portée statistique se perd",
+        "controle": "terme strict"
+      }
+    ],
+    "42920299": [
+      {
+        "langues": [
+          "en",
+          "fr",
+          "ar"
+        ],
+        "erreur": "« significativement moins » sans test statistique dans la source",
+        "controle": "mot remplacé d'office"
+      },
+      {
+        "langues": [
+          "fr",
+          "ar"
+        ],
+        "erreur": "« β2M » affiché « $eta$2M »",
+        "controle": "symboles rétablis"
+      },
+      {
+        "langues": [
+          "fr"
+        ],
+        "erreur": "« sans conditionnement » devenu « sans condition préalable »",
+        "controle": "terme strict"
+      }
+    ],
+    "42920388": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "hypertension oculaire rendue par hypertension artérielle"
+      }
+    ],
+    "43018881": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "« significativement » rendu par « beaucoup » : la portée statistique se perd",
+        "controle": "terme strict"
+      }
+    ],
+    "43033548": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "gadolinium rendu par « calendrier »",
+        "controle": "terme strict"
+      }
+    ],
+    "43065287": [
+      {
+        "langues": [
+          "en",
+          "fr",
+          "ar"
+        ],
+        "erreur": "bénéfice « le plus robuste » devenu « le plus important », contraire aux chiffres",
+        "controle": "superlatif absent de la source"
+      },
+      {
+        "langues": [
+          "fr"
+        ],
+        "erreur": "HFmrEF écrit « ICFEr » (fraction réduite) et MRA écrit « ARA » (une autre classe)",
+        "controle": "faux amis interdits"
+      },
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "incrétines rendues par « peptides fluctuants »",
+        "controle": "terme strict"
+      }
+    ],
+    "43069874": [
+      {
+        "langues": [
+          "en",
+          "fr",
+          "ar"
+        ],
+        "erreur": "« au moins 10 paquets-années » devenu « 10 paquets-années »",
+        "controle": "borne vérifiée"
+      }
+    ],
+    "43070157": [],
+    "43071416": [
+      {
+        "langues": [
+          "en",
+          "fr",
+          "ar"
+        ],
+        "erreur": "« aucun effet indésirable lié au produit » devenu « aucun effet indésirable »",
+        "controle": "qualificatif vérifié"
+      },
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "qualité du sommeil rendue par « type de sommeil »",
+        "controle": "terme strict"
+      }
+    ],
+    "43071570": [],
+    "43072348": [
+      {
+        "langues": [
+          "fr"
+        ],
+        "erreur": "« borne supérieure de l'IC à 95 % » devenu « IC supérieur à 95 % »",
+        "controle": "terme strict"
+      }
+    ],
+    "43072478": [
+      {
+        "langues": [
+          "en",
+          "fr",
+          "ar"
+        ],
+        "erreur": "« significativement plus élevé » sans test statistique dans la source",
+        "controle": "mot remplacé d'office"
+      },
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "« lectures » de séquençage rendues par « lecteurs »",
+        "controle": "terme strict"
+      }
+    ]
+  }
+}
