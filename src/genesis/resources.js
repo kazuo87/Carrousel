@@ -5,6 +5,11 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
+
+/** Windows PowerShell par son chemin complet : le PATH d'un raccourci ou d'un service peut ne pas le contenir. */
+export const POWERSHELL =
+  process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : "powershell";
 
 const run = (cmd, args, timeout = 25_000) =>
   new Promise((resolve) => execFile(cmd, args, { timeout, windowsHide: true, maxBuffer: 4_000_000 }, (err, stdout) => resolve(err ? null : String(stdout))));
@@ -60,7 +65,7 @@ export async function scanResources({ dataDir } = {}) {
 }
 
 async function windows(out) {
-  const text = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", WINDOWS]);
+  const text = await run(POWERSHELL, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", WINDOWS]);
   let d;
   try {
     d = JSON.parse(text);

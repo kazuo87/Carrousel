@@ -963,6 +963,7 @@ function assemble(ctx, { verdict, issues, stats, dossier = null, weak = [] }) {
             revisedOn: dossier.source.revisedOn,
             preprint: dossier.status.preprint,
             why: draft.why ?? null,
+            blockedBy: draft.blockedBy ?? null,
           },
         }
       : {}),

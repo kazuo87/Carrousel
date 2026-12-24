@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import dns from "node:dns/promises";
 import fs from "node:fs";
 import path from "node:path";
 import { launchApp } from "./launch.js";
@@ -27,6 +28,7 @@ const report = {
   faults: [],
   samples: [],
   remotes: {},
+  dns: {},
 };
 const say = (name, data) => console.log(`DEFI ${name} ${JSON.stringify(data)}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -44,13 +46,14 @@ function outside() {
       [
         "-NoProfile",
         "-Command",
-        `$p = @(Get-Process ${name},llama-server -ErrorAction SilentlyContinue); $ids = $p.Id; $c = @(Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess -and $_.RemoteAddress -notmatch '^(127\\.|::1|0\\.0\\.0\\.0|::$)' } | ForEach-Object { "$($_.RemoteAddress):$($_.RemotePort)" }); [pscustomobject]@{ memoryMb = [math]::Round(($p | Measure-Object WorkingSet64 -Sum).Sum/1MB); cpuS = [math]::Round(($p | Measure-Object CPU -Sum).Sum, 1); processes = $p.Count; llama = @($p | Where-Object Name -eq 'llama-server').Count; remotes = $c } | ConvertTo-Json -Compress`,
+        `$p = @(Get-Process ${name},llama-server -ErrorAction SilentlyContinue); $ids = $p.Id; $c = @(Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { $ids -contains $_.OwningProcess -and $_.RemoteAddress -notmatch '^(127\\.|::1|0\\.0\\.0\\.0|::$)' } | ForEach-Object { "$($_.RemoteAddress):$($_.RemotePort)" }); [pscustomobject]@{ memoryMb = [math]::Round(($p | Measure-Object WorkingSet64 -Sum).Sum/1MB); cpuS = [math]::Round(($p | Measure-Object CPU -Sum).Sum, 1); processes = $p.Count; llama = @($p | Where-Object Name -eq 'llama-server').Count; remotes = $c; dns = @(Get-DnsClientCache -ErrorAction SilentlyContinue | Where-Object { $_.Data -match '^[0-9a-f.:]+$' } | ForEach-Object { "$($_.Data) $($_.Entry)" }) } | ConvertTo-Json -Compress`,
       ],
       { encoding: "utf8" },
     );
     const d = JSON.parse(text);
     for (const r of [d.remotes].flat().filter(Boolean)) report.remotes[r] = (report.remotes[r] ?? 0) + 1;
-    return { ...d, remotes: undefined };
+    for (const x of [d.dns].flat().filter(Boolean)) report.dns[x.split(" ")[0]] = x.split(" ")[1];
+    return { ...d, remotes: undefined, dns: undefined };
   } catch (err) {
     return { error: err.message.slice(0, 120) };
   }
@@ -73,6 +76,7 @@ async function install(id) {
 try {
   app = await launchApp({ dataDir, env, cleanPath: process.argv.includes("--clean-path") });
   await app.page.waitForSelector(".genesis h1", { timeout: 30_000 });
+  await request("POST", "/api/resources/scan");
   for (const id of MODELS) await install(id);
   const beforeRun = await get("/api/economy");
   say("ordinateur", beforeRun.resources);
@@ -173,6 +177,7 @@ try {
       sujetImage: a.image?.subject?.name,
       titre: a.content.fr.title,
       pourquoi: a.evidence?.why,
+      refus: a.evidence?.blockedBy,
     });
   seal(
     "articles",
@@ -204,6 +209,14 @@ try {
       await app.page.screenshot({ path: path.join(out, `carrousel-${lang}.png`) });
     }
   }
+  // Chaque adresse vue par Windows doit appartenir à une destination comptée par le gouverneur.
+  const known = new Map();
+  for (const { host, purpose } of economy.governor.egress.filter((x) => x.purpose !== "local"))
+    for (const ip of [...(await dns.resolve4(host).catch(() => [])), ...(await dns.resolve6(host).catch(() => []))]) known.set(ip, `${host} (${purpose})`);
+  report.remoteNames = Object.fromEntries(
+    Object.entries(report.remotes).map(([r, n]) => [r, [known.get(r.replace(/:\d+$/, "")) ?? report.dns[r.replace(/:\d+$/, "")] ?? "nom non retrouvé", n]]),
+  );
+  assert.ok(!/anthropic|openai|azure|bedrock|mistral|cohere/i.test(JSON.stringify(report.remoteNames)), "service payant joint");
   assert.equal(economy.governor.paidCalls, 0);
   assert.equal(economy.total.apiUsd, 0);
   assert.equal(economy.total.apiUnknown, 0);
@@ -244,5 +257,5 @@ try {
   console.error("registre :", err.message);
 }
 fs.writeFileSync(path.join(out, "rapport.json"), JSON.stringify(report, null, 2));
-say("bilan", { ...report, samples: report.samples.length });
+say("bilan", { ...report, dns: undefined, samples: report.samples.length });
 process.exit();

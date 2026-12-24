@@ -231,6 +231,14 @@ test("fautes réelles des petits modèles, relevées sur de vraies publications 
   assert.equal(latinize("تحميل الدوميبتين", ["Donepezil"]), "تحميل الدوميبتين");
   assert.equal(latinize("دواء ريتوكسيماب", ["Adalimumab"]), "دواء ريتوكسيماب");
   assert.ok(namesDrug("Le triamcinolone acétonide", "Triamcinolone acetonide") && !namesDrug("La carboplatine", "Cisplatin"));
+  // Relevé sur l'exécutable Windows : « Tablets », indexé comme substance, faisait bloquer un article juste.
+  assert.deepEqual(
+    studiedDrugs(["Tablets", "Trazodone", "Hallucinogens", "Antidepressive agents"], {
+      title: "Gastroretentive tablets",
+      abstract: "Trazodone tablets, hallucinogens",
+    }),
+    ["Trazodone"],
+  );
   assert.deepEqual(studiedDrugs(["Drug carriers", "Donepezil", "Gels", "Memantine"], { title: "Memantine gels", abstract: "Donepezil drug carriers" }), [
     "Memantine",
     "Donepezil",

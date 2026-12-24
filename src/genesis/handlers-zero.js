@@ -14,7 +14,7 @@ import { semanticCheck } from "./science/semantic.js";
 import { assembleContent, complete, translateRows, writeMaster } from "./local/compose.js";
 
 const carry = (ctx, extra = {}) => ({ topicId: ctx.inputs.topicId, pmid: ctx.inputs.pmid, dossier: ctx.inputs.dossier, ...extra });
-const sheet = (ctx, why) => [{ type: "scriptoria.sheet", inputs: carry(ctx, { why }) }];
+const sheet = (ctx, why, blockedBy = undefined) => [{ type: "scriptoria.sheet", inputs: carry(ctx, { why, ...(blockedBy?.length ? { blockedBy } : {}) }) }];
 const report = (ctx, log) => {
   for (const l of log)
     ctx.decide({
@@ -175,7 +175,7 @@ export const ZERO_TYPES = [
     async run(ctx) {
       const dossier = dossierOf(ctx);
       const content = Object.fromEntries(ctx.settings.get("languages").map((l) => [l, factSheet(dossier, ctx.topic(), l)]));
-      return { mode: "sheet", why: ctx.inputs.why, generator: "regles", content, rows: [] };
+      return { mode: "sheet", why: ctx.inputs.why, blockedBy: ctx.inputs.blockedBy ?? null, generator: "regles", content, rows: [] };
     },
     next: (ctx) => [{ type: "veritas.fidelity", inputs: carry(ctx, { draft: ctx.mission.id }) }],
   },
@@ -237,7 +237,12 @@ export const ZERO_TYPES = [
     next(ctx, r) {
       const inputs = carry(ctx, { draft: ctx.mission.id });
       // Une rédaction locale refusée laisse place à la fiche exacte ; une fiche refusée va en revue avec ses motifs.
-      if (r.verdict === "blocked" && r.mode === "local" && !r.issues.some((i) => i.code === "retracted")) return sheet(ctx, "verification-blocked");
+      if (r.verdict === "blocked" && r.mode === "local" && !r.issues.some((i) => i.code === "retracted"))
+        return sheet(
+          ctx,
+          "verification-blocked",
+          r.issues.filter((i) => i.severity !== "minor").map(({ code, lang, value }) => ({ code, lang, value })),
+        );
       return r.mode === "local" && ctx.local.embeddings && ctx.settings.get("semanticCheck")
         ? [{ type: "veritas.semantic", inputs, deadlineMs: localDeadline(ctx.settings) }]
         : [{ type: "visualis.illustrate", inputs }];

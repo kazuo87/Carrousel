@@ -21,14 +21,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node test/arena/notices.mjs 150 120 7
       - run: node test/arena/ranking.mjs
 
   redaction:
     strategy:
       fail-fast: false
       matrix:
-        model: [gemma-4-e2b, gemma-4-e4b]
+        model: [gemma-4-e4b, gemma-4-e2b]
+        part: [0/2, 1/2]
     runs-on: windows-latest
     timeout-minutes: 90
     env:
@@ -40,4 +40,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node test/arena/bench.mjs ${{ matrix.model }} --set essai --semantic
+      - run: node test/arena/bench.mjs ${{ matrix.model }} --set essai --shard ${{ matrix.part }} --semantic

@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
+import { POWERSHELL } from "../resources.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const freePort = () =>
@@ -200,7 +201,7 @@ export class LlamaServer {
     if (process.platform !== "win32") return { ramMb: null, cpuMs: null };
     const out = await new Promise((resolve) =>
       execFile(
-        "powershell.exe",
+        POWERSHELL,
         ["-NoProfile", "-NonInteractive", "-Command", `$p=Get-Process -Id ${pid}; "$([long]$p.WorkingSet64);$([long]$p.TotalProcessorTime.TotalMilliseconds)"`],
         { timeout: 10_000, windowsHide: true },
         (e, so) => resolve(e ? "" : String(so)),
