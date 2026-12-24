@@ -133,3 +133,33 @@ export function latinize(text, drugs) {
   }
   return out;
 }
+
+/**
+ * Coquille dans un nom connu : « donezépil » pour « donepezil », « Acetronide » pour « acetonide ». Le mot fautif est
+ * remplacé par le nom international. Il ne l'est jamais s'il désigne correctement un autre médicament du dossier.
+ */
+export function restoreNames(text, drugs, everyDrug = drugs) {
+  let out = text;
+  const parts = (d) =>
+    fold(d)
+      .split(/[\s/]+/)
+      .filter((w) => w.length >= 7);
+  const correct = new Set(everyDrug.flatMap(parts).map(drugKey));
+  for (const drug of drugs) {
+    if (namesDrug(out, drug)) continue;
+    for (const part of parts(drug)) {
+      if (namesDrug(out, part)) continue;
+      const want = part.toLowerCase();
+      out = out.replace(/(?<![\p{L}\d-])[A-Za-zÀ-ÿ]{6,}(?![\p{L}\d-])/gu, (word) => {
+        const got = fold(word).toLowerCase().replace(/e$/, "");
+        if (correct.has(drugKey(word)) || got[0] !== want[0]) return word;
+        return distance(got, want.replace(/e$/, "")) <= (want.length >= 8 ? 2 : 1)
+          ? /^\p{Lu}/u.test(word)
+            ? part[0].toUpperCase() + want.slice(1)
+            : want
+          : word;
+      });
+    }
+  }
+  return out;
+}

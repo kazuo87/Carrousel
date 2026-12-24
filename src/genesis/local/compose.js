@@ -1,5 +1,5 @@
 /** Enchaînement de la rédaction locale, indépendant du moteur de missions : le banc d'essai exécute le même code. */
-import { latinize, namesDrug } from "../science/names.js";
+import { latinize, namesDrug, restoreNames } from "../science/names.js";
 import { wordsToDigits } from "../science/numbers.js";
 import { assembleContent, complete, dedupe, failing, flatten, judge, masterRequest, repairRequest, translationRequest } from "./writer.js";
 
@@ -7,7 +7,8 @@ import { assembleContent, complete, dedupe, failing, flatten, judge, masterReque
 export async function writeMaster(dossier, generate, options = {}) {
   const log = [];
   const r = await generate({ ...masterRequest(dossier), ...options, task: "master" });
-  let rows = dedupe(flatten(r.data, dossier)).map((s) => ({ ...s, issues: failing(judge({ ...s, lang: "en", dossier })) }));
+  const spelled = (rows) => rows.map((x) => ({ ...x, text: restoreNames(x.text, dossier.drugs) }));
+  let rows = dedupe(spelled(flatten(r.data, dossier))).map((s) => ({ ...s, issues: failing(judge({ ...s, lang: "en", dossier })) }));
   const bad = rows.filter((s) => s.issues.length);
   if (bad.length) {
     bad.forEach((s) => log.push({ lang: "en", slot: s.slot, stage: "first", text: s.text, issues: s.issues }));
@@ -17,7 +18,7 @@ export async function writeMaster(dossier, generate, options = {}) {
       if (!next?.text) return;
       const candidate = {
         slot: s.slot,
-        text: wordsToDigits(next.text).replace(/\s+/g, " ").trim(),
+        text: restoreNames(wordsToDigits(next.text), dossier.drugs).replace(/\s+/g, " ").trim(),
         refs: ["title", "dek"].includes(s.slot) ? s.refs : (next.refs ?? s.refs),
       };
       Object.assign(s, candidate, { issues: failing(judge({ ...candidate, lang: "en", dossier })) });
@@ -49,12 +50,8 @@ export async function translateRows(rows, lang, dossier, generate, options = {})
     const t = String(text ?? "")
       .replace(/\s+/g, " ")
       .trim();
-    return lang === "ar"
-      ? latinize(
-          t,
-          dossier.drugs.filter((d) => namesDrug(master, d)),
-        )
-      : t;
+    const named = dossier.drugs.filter((d) => namesDrug(master, d));
+    return restoreNames(lang === "ar" ? latinize(t, named) : t, named, dossier.drugs);
   };
   const out = rows.map((s, i) => ({ ...s, [lang]: clean(list(r)[i], s.en) }));
   const bad = out.map((s) => ({ s, issues: check(s) })).filter((x) => x.issues.length);

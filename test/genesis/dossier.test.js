@@ -200,7 +200,7 @@ test("terminologie et portée : médiane, espèce, groupe ajouté, titre resté 
 
 test("fautes réelles des petits modèles, relevées sur de vraies publications : toutes bloquées", async () => {
   const { judge } = await import("../../src/genesis/local/writer.js");
-  const { latinize, namesDrug, studiedDrugs } = await import("../../src/genesis/science/names.js");
+  const { latinize, namesDrug, restoreNames, studiedDrugs } = await import("../../src/genesis/science/names.js");
   const quotes = [
     "GLP-1 receptor agonists were associated with a lower risk of suicidal ideation than lisdexamfetamine (0.8% vs. 1.5%).",
     "At 24 weeks, 47.4% of patients gained at least 15 letters of visual acuity versus 16.7% with sham treatment.",
@@ -213,6 +213,7 @@ test("fautes réelles des petits modèles, relevées sur de vraies publications 
     assertions: quotes.map((quote, i) => ({ id: `A${i + 1}`, quote })),
   };
   const codes = (text, lang, master, ref = "A1") => judge({ text, lang, refs: [ref], slot: "results", dossier: d, master }).map((i) => i.code);
+  const codesFr = (text, m) => codes(text, "fr", m);
   const master = "GLP-1 receptor agonists were linked to a lower risk of suicidal ideation than lisdexamfetamine (0.8% versus 1.5%).";
   const fr = "Les agonistes du récepteur du GLP-1 étaient associés à un risque plus faible d'idées suicidaires que la lisdexamfétamine (0,8 % contre 1,5 %).";
   const ar = "ارتبطت ناهضات مستقبل GLP-1 بخطر أقل للأفكار الانتحارية مقارنة بـ Lisdexamfetamine (0.8% مقابل 1.5%).";
@@ -230,6 +231,15 @@ test("fautes réelles des petits modèles, relevées sur de vraies publications 
   assert.ok(namesDrug("مقارنة بالأنسولين degludec المرجعي", "Insulin degludec"));
   assert.equal(latinize("تحميل الدوميبتين", ["Donepezil"]), "تحميل الدوميبتين");
   assert.equal(latinize("دواء ريتوكسيماب", ["Adalimumab"]), "دواء ريتوكسيماب");
+  // Coquilles d'un modèle : le nom est rétabli, un autre médicament du dossier n'est jamais touché.
+  assert.equal(restoreNames("20 % de donezépil et 26 % de mémantine", ["Donepezil", "Memantine"]), "20 % de donepezil et 26 % de mémantine");
+  assert.equal(restoreNames("Triamcinolone Acetronide for Macular Edema", ["Triamcinolone acetonide"]), "Triamcinolone Acetonide for Macular Edema");
+  assert.equal(restoreNames("la prednisone et la dexaméthasone", ["Prednisolone"], ["Prednisolone", "Prednisone"]), "la prednisone et la dexaméthasone");
+  assert.equal(restoreNames("Une étude chez des patients traités", ["Donepezil"]), "Une étude chez des patients traités");
+  assert.ok(
+    codesFr("Les vaccins associent des antigènes conjugués.", "Vaccines combine antibody-drug conjugates.").includes("term-added"),
+    "anticorps devenu antigène",
+  );
   assert.ok(namesDrug("Le triamcinolone acétonide", "Triamcinolone acetonide") && !namesDrug("La carboplatine", "Cisplatin"));
   // Relevé sur l'exécutable Windows : « Tablets », indexé comme substance, faisait bloquer un article juste.
   assert.deepEqual(

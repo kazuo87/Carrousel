@@ -12,8 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nom: "1 cycle", cycles: 1, options: "" }
           - { nom: "10 cycles et pannes", cycles: 10, options: "--faults" }
+          - { nom: "20 cycles, deux heures", cycles: 20, options: "" }
     name: ${{ matrix.nom }}
     runs-on: windows-latest
     timeout-minutes: 180
