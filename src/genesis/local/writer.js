@@ -62,7 +62,9 @@ export function masterRequest(dossier) {
     additionalProperties: false,
   };
   const prompt = [
-    `Study type: ${dossier.study.type}${dossier.study.class === "preclinical" ? " (preclinical: animals or laboratory, not patients)" : ""}`,
+    dossier.study.type === "other"
+      ? 'Study type: not stated in the record. Say "study", never name a type.'
+      : `Study type: ${dossier.study.type}${dossier.study.class === "preclinical" ? " (preclinical: animals or laboratory, not patients)" : ""}`,
     "<evidence>",
     ...dossier.assertions.map((a) => `[${a.id}] (${a.kind}) ${a.quote}`),
     "</evidence>",

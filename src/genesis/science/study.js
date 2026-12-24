@@ -61,7 +61,12 @@ export function classifyStudy(record) {
     (has(mesh, /^humans$/i) && /\b(patients|participants)\b/i.test(text));
   if (/\bmeta-analys[ie]s\b/i.test(record.title ?? "")) return pick("meta", "title");
   if (/\bsystematic(?:ally)? review/i.test(record.title ?? "")) return pick("systematic", "title");
-  if (human && /\brandomi[sz]ed\b/i.test(text) && /\b(placebo|double-blind|open-label|controlled|allocated|assigned|assignment)\b/i.test(text))
+  // « randomly allocated to semaglutide or placebo » : l'analyse secondaire d'un essai randomisé n'écrit pas toujours « randomized ».
+  if (
+    human &&
+    /\brandomi[sz](?:ed|ation)\b|\brandomly (?:allocated|assigned|selected to receive)\b/i.test(text) &&
+    /\b(placebo|double-blind|open-label|controlled|allocated|assigned|assignment)\b/i.test(text)
+  )
     return pick("rct", "text");
   if (human && /\bphase\s*(?:1|2|3|4|i{1,3}|iv)[ab]?\b/i.test(text)) return pick("trial", "text");
   if (/\b(narrative review|this review|we review|we summari[sz]e|scoping review)\b/i.test(text) || has(types, /^review$/i))
@@ -76,7 +81,8 @@ export function classifyStudy(record) {
   if (/\b(in vitro|cell lines?|hela|hek293|assays?|ic50|ec50|mic of|binding affinity|cryo-em|crystal structure)\b/i.test(text)) return pick("vitro", "text");
   if (/\b(molecular docking|molecular dynamics|in silico|machine learning|deep learning|computational)\b/i.test(text)) return pick("silico", "text");
   if (/\b(approval|approved by the (?:fda|ema)|marketing authori[sz]ation)\b/i.test(record.title ?? "")) return pick("regulatory", "title");
-  return pick(human ? "observational" : "other", "default");
+  // Rien ne dit le type : on ne l'invente pas. Le niveau de preuve reste celui, prudent, d'une étude chez l'homme.
+  return human ? { ...pick("other", "default"), class: "clinical", level: STUDY_TYPES.observational.level } : pick("other", "default");
 }
 
 /** Statut éditorial d'après les liens et types PubMed. */

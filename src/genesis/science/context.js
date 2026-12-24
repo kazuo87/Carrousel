@@ -189,7 +189,7 @@ export function checkSentence({ text, lang, quotes, dossier, extra = [] }) {
     issues.push({ severity: "critical", code: "direction-reversed" });
   else if (!q.none && (q.up || q.down) && s.none && !s.up && !s.down) issues.push({ severity: "critical", code: "effect-as-null" });
 
-  if (dossier.study.type === "observational" && CAUSAL[lang]?.test(text) && !LINKED[lang].test(text))
-    issues.push({ severity: "major", code: "causal-language" });
+  const loose = dossier.study.type === "observational" || (dossier.study.type === "other" && dossier.study.class === "clinical");
+  if (loose && CAUSAL[lang]?.test(text) && !LINKED[lang].test(text)) issues.push({ severity: "major", code: "causal-language" });
   return issues;
 }

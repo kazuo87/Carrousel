@@ -376,3 +376,15 @@ test("effectif écrit en lettres, sous-groupe écarté", () => {
   assert.equal(sampleSize("In the prior phase, 29 of these participants received placebo. We enrolled 412 patients.").value, 412);
   assert.equal(sampleSize("Five hundred twenty-six adults were randomized.").value, 526);
 });
+
+test("type d'étude : jamais inventé ; l'analyse secondaire d'un essai randomisé reste un essai randomisé", async () => {
+  const { classifyStudy } = await import("../../src/genesis/science/study.js");
+  const select = classifyStudy({
+    title: "Impact of Semaglutide on Cardiovascular Risk - Investigation of the Japanese Population in the SELECT Trial",
+    abstract:
+      "This exploratory subgroup analysis included 357 participants. Participants were randomly allocated to once-weekly semaglutide 2.4 mg or placebo.",
+  });
+  assert.equal(select.type, "rct");
+  const vague = classifyStudy({ title: "Drug X in kidney disease", abstract: "We measured outcomes in 80 patients." });
+  assert.deepEqual([vague.type, vague.class, vague.level], ["other", "clinical", 2]);
+});
