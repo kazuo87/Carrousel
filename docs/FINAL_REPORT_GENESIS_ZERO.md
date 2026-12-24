@@ -1,6 +1,10 @@
 # GENESIS ZERO : rapport final
 
-<!-- RESUME -->
+**L'application Windows tourne, rédige en trois langues avec un modèle installé sur l'ordinateur, et ne dépense rien.** Essayée sur l'exécutable compilé avec de vraies publications : 0 appel payant, 0 $.
+
+**Ses articles sont des brouillons, pas des articles prêts à publier.** J'en ai relu 54, phrase par phrase : aucun chiffre inventé, aucun effet inversé, aucune citation fausse, mais une erreur de sens importante dans 24 % des versions anglaises, 33 % des françaises et 59 % des arabes. Les contrôles automatiques ne les voient pas toutes. La publication automatique est donc désactivée, et déconseillée.
+
+Le seuil « aucune erreur critique » de la consigne est tenu si l'on parle de chiffres, de sens de l'effet et de citations. Il **ne l'est pas** si l'on compte les erreurs de sens ci-dessus.
 
 ## Ce qui fonctionne
 
@@ -54,7 +58,7 @@ Aucune économie n'est affichée comme un gain, et Genesis n'a aucune recette.
 
 - **Votre ordinateur** : aucun n'était relié. Vitesse, carte graphique et température chez vous sont inconnues. L'application les relève et choisit le modèle conseillé.
 - **24 heures et 7 jours : NON EXÉCUTÉS.** L'observateur est fourni, voir [WINDOWS_RECIPE](WINDOWS_RECIPE.md).
-- **Relecture par un spécialiste : aucune.** Toutes les notes de qualité sont les miennes, et je suis l'IA qui a écrit le code.
+- **Vérification indépendante des articles : aucune.** Toutes les notes de qualité sont les miennes, et je suis l'IA qui a écrit le code.
 - **Claude** : non testé, pour ne rien dépenser.
 - **Texte intégral** : non utilisé. Chaque article porte « Résumé uniquement ».
 - **Images génératives** : non faites, faute de connaître votre carte graphique. Les couvertures sont calculées en 3D.
@@ -67,10 +71,10 @@ Aucune économie n'est affichée comme un gain, et Genesis n'a aucune recette.
 | 0, audit | [GENESIS_ZERO_BASELINE](GENESIS_ZERO_BASELINE.md), point de retour `0c42219` |
 | 1, coûts | gouverneur, registre exportable, relevé du matériel |
 | 2, IA locale | llama.cpp embarqué, installation vérifiée, rédaction par étapes reprises après coupure |
-| 3, science | dossier de preuves, contrôle phrase par phrase, terminologie, second modèle |
+| 3, science | dossier de preuves, contrôle phrase par phrase, terminologie, second modèle, retraduction de l'arabe |
 | 4, mémoire | hypothèses, essais, réserve, échecs conservés, adoption par vous ; cache invalidé par la source |
 | 5, images | rendu 3D, vraies molécules, schémas et graphiques |
-| 6, arène | [BENCHMARK_REPORT](BENCHMARK_REPORT.md) |
+| 6, arène | 250 notices, 62 dossiers distincts, 54 articles relus : [BENCHMARK_REPORT](BENCHMARK_REPORT.md) |
 | 7, interface | tableau économique, relecture, thème clair ; testée sous Edge |
 | 8, recette | défi sur l'exécutable, [WINDOWS_RECIPE](WINDOWS_RECIPE.md), [MANIFESTE](MANIFESTE_ZERO.md) |
 
@@ -78,7 +82,7 @@ Aucune économie n'est affichée comme un gain, et Genesis n'a aucune recette.
 
 | Risque | Parade |
 |---|---|
-| Un mot précis mal traduit, sans chiffre ni terme surveillé, surtout en arabe | relisez avant de publier ; signalez l'erreur |
+| **Erreur de sens que les contrôles ne voient pas** : un article sur quatre en anglais, un sur trois en français, plus d'un sur deux en arabe | relisez face au résumé d'origine, visible dans « Laboratoire des preuves » ; ne publiez pas l'arabe sans une personne qui le lit |
 | Ordinateur lent : moins d'un article par cycle | la file attend, sans perte ; choisissez Gemma 4 E2B |
 | Exécutables non signés | empreintes SHA-256 fournies |
 | Annotations d'une seule source | faites noter quelques dizaines d'articles par une personne du métier |

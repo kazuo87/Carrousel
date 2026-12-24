@@ -18,6 +18,8 @@ Téléchargez `CARROUSEL_GENESIS_Setup.exe` ou `CARROUSEL_GENESIS_Portable.zip`.
 - Atlas des molécules, cibles, maladies et essais, chaque relation avec sa source et son statut.
 - Vous pouvez fonder vos propres civilisations de veille.
 
+**Les articles sont des brouillons à relire.** Sur 54 relus, aucun chiffre inventé, mais une erreur de sens importante dans 24 % des versions anglaises, 33 % des françaises et 59 % des arabes. Voir [BENCHMARK_REPORT](docs/BENCHMARK_REPORT.md).
+
 Genesis lit les résumés, pas le texte intégral. Il informe, il ne donne pas d'avis médical.
 
 ## Développer

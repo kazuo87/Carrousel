@@ -1,0 +1,166 @@
+{
+  "objet": "Relecture phrase par phrase des 16 dossiers du lot final, Gemma 4 E4B, version 41c1e1a, retraduction active",
+  "relu_par": "l'IA qui a écrit le code, pas une personne du métier",
+  "critere": "le même que pour relecture-reserve.json",
+  "critiques": "nombre inventé, effet inversé, groupes échangés, citation inexistante : 0 sur 16",
+  "apres_mesure": "les suites notées ici ont été ajoutées après la mesure et n'ont pas été remesurées sur un nouveau lot",
+  "autres_defauts": [
+    "42790169 : phrases vides (« aucun résultat n'est présenté dans les preuves fournies »), retirées désormais",
+    "42507284 : « (refs:) » resté en fin de phrase dans les trois langues, retiré désormais",
+    "42648564 : article incomplet, « cristaux liquides » pris à tort pour un médicament, corrigé",
+    "42504812 : le thème du passage d'un produit à l'autre n'apparaît plus, omission"
+  ],
+  "retraduction": {
+    "phrases": 150,
+    "alertes": 14,
+    "justifiees": 6,
+    "exemples": "« gène » redevenu « génome » quatre fois, « gliome » redevenu « glioblastome »",
+    "manquees": "les huit fautes de vocabulaire de l'arabe ci-dessus"
+  },
+  "dossiers_avec_erreur_importante": {
+    "total": 16,
+    "en": 3,
+    "fr": 7,
+    "ar": 9
+  },
+  "details": {
+    "42645084": [
+      {
+        "langues": [
+          "en",
+          "fr",
+          "ar"
+        ],
+        "erreur": "deux faits fusionnés : « symptomatiques pendant plus de dix ans », alors que dix ans qualifie l'absence d'autre traitement ciblé",
+        "suite": "sans parade"
+      },
+      {
+        "langues": [
+          "fr"
+        ],
+        "erreur": "« urticaire chronique spontanée » devenue « sévère »",
+        "suite": "terme interdit s'il est absent"
+      }
+    ],
+    "42788834": [
+      {
+        "langues": [
+          "en",
+          "fr",
+          "ar"
+        ],
+        "erreur": "lien de cause inventé entre deux limites distinctes de l'étude",
+        "suite": "sans parade"
+      }
+    ],
+    "42790169": [],
+    "42611525": [],
+    "42507437": [
+      {
+        "langues": [
+          "fr",
+          "ar"
+        ],
+        "erreur": "« au début de l'étude » rendu par « à la valeur initiale » : régression due à nos termes imposés",
+        "suite": "terme séparé en deux"
+      },
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "« en aveugle » devenu « en double aveugle »",
+        "suite": "terme interdit s'il est absent"
+      }
+    ],
+    "43070491": [
+      {
+        "langues": [
+          "fr"
+        ],
+        "erreur": "« édition de bases voisines » rendue par « édition hors cible »",
+        "suite": "terme strict"
+      },
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "« érythroïde » rendu par « coloré »",
+        "suite": "terme strict"
+      }
+    ],
+    "43071853": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "« effet sur les cellules voisines » rendu par « effets secondaires »",
+        "suite": "terme strict"
+      }
+    ],
+    "42507461": [
+      {
+        "langues": [
+          "en",
+          "fr",
+          "ar"
+        ],
+        "erreur": "critère d'inclusion : « et » devenu « ou », ce qui élargit la population",
+        "suite": "sans parade"
+      },
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "dépression périnatale rendue par la dépression psychique",
+        "suite": "terme strict"
+      }
+    ],
+    "42648564": [],
+    "43073062": [
+      {
+        "langues": [
+          "fr"
+        ],
+        "erreur": "diagnostics respiratoires abrégés « DVT », qui désigne une thrombose ; « baisse relative plus forte de 68 % » devenue « baisse de 68 % »",
+        "suite": "première partie : sigle interdit"
+      }
+    ],
+    "42641049": [
+      {
+        "langues": [
+          "fr"
+        ],
+        "erreur": "période d'élimination rendue par « période de sevrage »",
+        "suite": "terme strict"
+      },
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "lidocaïne tamponnée rendue par « diluée »",
+        "suite": "terme strict"
+      }
+    ],
+    "42507284": [],
+    "42919968": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "« taux de succès du criblage » rendu par « taux d'infection »",
+        "suite": "terme strict"
+      }
+    ],
+    "42504812": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "sigle IDN développé à tort en « réseau d'identité numérique »",
+        "suite": "sans parade"
+      }
+    ],
+    "42507607": [],
+    "42648642": []
+  }
+}

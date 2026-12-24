@@ -417,7 +417,9 @@ test("retraduction : un mot médical perdu ressort, un synonyme non", async () =
 
 test("rejets à tort relevés sur de vrais dossiers : hypothermie en arabe, matière prise pour un médicament", async () => {
   const { polarity } = await import("../../src/genesis/science/context.js");
-  const { studiedDrugs } = await import("../../src/genesis/science/names.js");
+  const { detachLatin, studiedDrugs } = await import("../../src/genesis/science/names.js");
+  assert.equal(detachLatin("مقارنة بالvancomycin بمقدار 1 log"), "مقارنة بـ vancomycin بمقدار 1 log");
+  assert.equal(detachLatin("استخدام الPsilocybin وPlacebo"), "استخدام Psilocybin وPlacebo");
   assert.equal(polarity("يُعد انخفاض درجة الحرارة العلاجي الرعاية القياسية.", "ar").down, false, "l'hypothermie est un traitement");
   assert.equal(polarity("انخفض معدل الوفيات.", "ar").down, true);
   const record = { title: "Lyotropic liquid crystals for local anesthesia", abstract: "Bupivacaine was loaded into liquid crystals." };

@@ -43,7 +43,7 @@ Nombre absent, arrondi, unité changée ou perdue, signe inversé, effectif conf
 
 Ajoutés après relecture de vrais articles : borne perdue (« au moins 10 »), qualificatif perdu (« lié au traitement », « par cohorte », suffixe d'un biosimilaire), classe de médicament ou type d'étude absents de la source, superlatif ajouté, chiffres d'un critère attribués à deux, « significatif » sans test statistique.
 
-**Ces contrôles ne suffisent pas.** À la relecture, environ un article sur quatre garde une erreur importante en anglais et en français, et un sur deux en arabe : voir [BENCHMARK_REPORT](BENCHMARK_REPORT.md). Aucun article ne doit être publié sans être lu.
+**Ces contrôles ne suffisent pas.** Sur 54 articles relus, une erreur de sens importante reste dans 24 % des versions anglaises, 33 % des françaises et 59 % des arabes : voir [BENCHMARK_REPORT](BENCHMARK_REPORT.md). Aucun article ne doit être publié sans être lu.
 
 ## Contrôle de l'article entier
 

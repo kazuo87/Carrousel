@@ -1,5 +1,5 @@
 /** Enchaînement de la rédaction locale, indépendant du moteur de missions : le banc d'essai exécute le même code. */
-import { latinize, namesDrug, restoreNames } from "../science/names.js";
+import { detachLatin, latinize, namesDrug, restoreNames } from "../science/names.js";
 import { plainSymbols, temperSignificance } from "../science/nuance.js";
 import { copied } from "../science/originality.js";
 import { drift } from "../science/backcheck.js";
@@ -72,7 +72,7 @@ export async function translateRows(rows, lang, dossier, generate, { backCheck =
     if (t && /[.]$/.test(master) && !/[.!?…؟]$/.test(t)) t += ".";
     if (!/[.]$/.test(master)) t = t.replace(/\.$/, "");
     const named = dossier.drugs.filter((d) => namesDrug(master, d));
-    return restoreNames(lang === "ar" ? latinize(t, named) : t, named, dossier.drugs);
+    return restoreNames(lang === "ar" ? detachLatin(latinize(t, named)) : t, named, dossier.drugs);
   };
   const out = rows.map((s, i) => ({ ...s, [lang]: clean(list(r)[i], s.en) }));
   const bad = out.map((s) => ({ s, issues: check(s) })).filter((x) => x.issues.length);

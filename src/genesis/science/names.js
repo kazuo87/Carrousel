@@ -182,3 +182,11 @@ export function restoreNames(text, drugs, everyDrug = drugs) {
   }
   return out;
 }
+
+/** Article arabe soudé à un mot latin : « بالvancomycin » s'écrit « بـ vancomycin ». Faute d'orthographe, pas de sens. */
+export function detachLatin(text) {
+  return String(text)
+    .replace(/(?<![\u0621-\u064a])([بك])ال(?=[A-Za-z]{3,})/gu, "$1ـ ")
+    .replace(/(?<![\u0621-\u064a])لل(?=[A-Za-z]{3,})/gu, "لـ ")
+    .replace(/(?<![\u0621-\u064a])([وف]?)ال(?=[A-Za-z]{3,})/gu, "$1");
+}

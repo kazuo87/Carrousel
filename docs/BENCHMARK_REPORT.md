@@ -124,7 +124,36 @@ Le modèle retraduit l'arabe vers l'anglais sans voir l'original. Chaque mot mé
 
 Essai sur 90 phrases de 10 articles : 6 alertes, dont 5 vraies pertes de sens (« non antibiotique » devenu « non antimicrobien » trois fois, « infection » devenue « événements », « mésoporeuse » devenue « poreuse ») et un simple synonyme. La règle a été mise au point sur ces mêmes phrases. Sur 31 autres, elle a retrouvé l'hyperparathyroïdie devenue hyperthyroïdie et une « hormone parathyroïdienne » devenue « thyroïdienne », que la relecture avait manquée, mais aussi 9 fausses alertes sur 11, presque toutes dues à des synonymes. Ces synonymes ont été ajoutés ; la mesure indépendante est celle du lot final. Une phrase signalée est retraduite une fois ; si le doute reste, elle est montrée en tête de la relecture, avec le mot en cause. Coût : 20 à 30 secondes par article.
 
-<!-- FINALE -->
+### Mesure finale
+
+16 autres études jamais vues, version `41c1e1a`, retraduction active, mesurées une seule fois.
+
+| | |
+|---|---|
+| Articles complets et passés par tous les contrôles | 15 sur 16 (72 à 99 %) |
+| Durée d'un article, retraduction comprise | 275 s en médiane, 421 s au 95e centile |
+| Vitesse, mémoire au plus | 8 jetons par seconde, 5,5 Go |
+| Appels payants | 0 |
+
+| Dossiers avec au moins une erreur importante | Première mesure | Contrôle | Finale | **Ensemble** |
+|---|---|---|---|---|
+| Anglais | 6 sur 22 | 4 sur 16 | 3 sur 16 | **13 sur 54, 24 %** (15 à 37 %) |
+| Français | 7 sur 22 | 4 sur 16 | 7 sur 16 | **18 sur 54, 33 %** (22 à 47 %) |
+| Arabe | 15 sur 22 | 8 sur 16 | 9 sur 16 | **32 sur 54, 59 %** (46 à 71 %) |
+| Nombre inventé, effet inversé, groupes échangés, citation inexistante | 0 | 0 | 0 | **0 sur 54** (0 à 7 %) |
+
+**Conclusion : pas d'amélioration démontrée.** Les règles suppriment les fautes déjà rencontrées ; le modèle en commet d'autres, à peu près au même rythme. Les chiffres, eux, sont fiables : aucun n'a été inventé en 54 dossiers.
+
+Deux familles restent sans parade :
+
+- **la fusion de deux faits distincts**, dans les trois langues : « symptomatiques pendant plus de dix ans », « et » devenu « ou », un « parce que » ajouté ;
+- **le mot arabe voisin mais faux**, quand il n'est ni dans la liste de termes ni reconnu comme médical.
+
+La retraduction a donné 14 alertes sur 150 phrases, dont 6 justifiées et corrigées ou signalées (« gène » redevenu « génome » quatre fois). Elle a manqué les huit fautes de vocabulaire restantes de l'arabe. Elle aide, elle ne suffit pas.
+
+Une des fautes, « à la valeur initiale » pour « au début de l'étude », venait de nos propres termes imposés. Détail dans [zero/relecture-finale.json](zero/relecture-finale.json).
+
+Les corrections faites après cette lecture sont livrées, mais **n'ont pas été remesurées**.
 
 ## 3. Contrôles automatiques
 

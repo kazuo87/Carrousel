@@ -16,7 +16,7 @@
 
 | Risque | Prévention | Reste |
 |---|---|---|
-| Mot mal traduit, sans chiffre ni terme surveillé | terminologie imposée, second modèle, relecture obligatoire | réel, surtout en arabe |
+| **Erreur de sens non détectée** (faits fusionnés, mot voisin mais faux) | terminologie imposée, second modèle, retraduction de l'arabe, relecture obligatoire | **élevé** : 24 % des articles en anglais, 33 % en français, 59 % en arabe, sur 54 relus |
 | Modèle plus lent que la collecte | file d'attente, plafonds, pause annoncée | moins d'articles sur un ordinateur modeste |
 | Résumé incomplet ou trompeur | mention « Résumé uniquement », limites affichées | le texte intégral n'est pas lu |
 | Modèle retiré ou modifié par son éditeur | adresse figée, empreinte vérifiée | téléchargement impossible, jamais un autre fichier |

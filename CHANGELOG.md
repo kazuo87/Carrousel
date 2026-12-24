@@ -8,6 +8,8 @@
 - Dossier de preuves : chaque phrase d'un article est reliée à la phrase exacte du résumé, dans les trois langues.
 - Contrôles ajoutés : groupes échangés, sens inversé, signe, portée, terminologie, médicament mal transcrit, nombre en lettres, copie, phrase restée en anglais.
 - Contrôle du sens par un second modèle, distinct du rédacteur.
+- Relecture de l'arabe par retraduction à l'aveugle ; phrases douteuses montrées en tête, avec le mot à vérifier.
+- Une fiche composée avant l'installation d'un modèle peut être rédigée ensuite.
 - Fiche factuelle trilingue quand aucun modèle n'est disponible.
 - File de relecture : rien n'est publié sans votre accord.
 - Tableau économique, relevé du matériel, essais de la méthode de classement, thème clair.
@@ -17,6 +19,15 @@
 - Couvertures en 3D calculées sur l'ordinateur, à partir de la vraie molécule quand PubChem la donne. Les anciennes montraient des courbes et des séquences inventées.
 - Le classement reconnaît la famille d'un médicament à son nom.
 - Un plafond de 0 signifie zéro, partout.
+
+### Corrigé
+- Des missions peu prioritaires, dont la surveillance des rétractations, pouvaient attendre sans fin.
+- Le type d'une étude n'est plus supposé : s'il n'est pas indiqué, il est « non établi ».
+- L'inventaire du matériel garde ce qu'il a déjà mesuré quand l'ordinateur est occupé.
+- Une couverture ne montre plus la molécule d'un comparateur.
+
+### Limite connue
+- Les articles sont des brouillons : une erreur de sens importante reste dans 24 % des versions anglaises, 33 % des françaises et 59 % des arabes (54 articles relus). Lisez avant de publier.
 
 ## 2.0.0, CARROUSEL GENESIS
 

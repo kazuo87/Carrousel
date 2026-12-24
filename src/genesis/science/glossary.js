@@ -44,7 +44,7 @@ export const GLOSSARY = [
     "biosimilaire",
     /biosimilaire/iu,
     "مماثل حيوي",
-    /مماثل(?:ات|ة)? (?:ال)?حيوي|(?:ال)?بيولوجي(?:ة)? (?:ال)?مماثل|حيوي(?:ة)? مماثل|البدائل الحيوية|بديل حيوي/u,
+    /مماثل(?:ات|ة)?(?:ه|ها|هم)? (?:ال)?حيوي|(?:ال)?بيولوجي(?:ة)? (?:ال)?مماثل|حيوي(?:ة)? مماثل|البدائل الحيوية|بديل حيوي/u,
     true,
   ),
   E(/\bpercentage points?\b/i, "points de pourcentage", /points? de pourcentage|points?/iu, "نقطة مئوية", /نقاط? مئوي|نقطة مئوية/u),
@@ -250,6 +250,8 @@ export const GLOSSARY = [
     true,
   ),
   E(/\bmaintenance ha?emodialysis\b/i, "hémodialyse chronique", /hémodialyse/iu, "غسيل الكلى المزمن", /غسيل|ديال|تنقية/u, true),
+  E(/\bhit rates?\b/i, "taux de succès du criblage", /succès|réussite|touches/iu, "معدل النجاح في الفرز", /نجاح/u, true),
+  E(/\bmicro-?(?:computed tomography|CT)\b/i, "microtomographie", /micro-?(?:tomo|CT|scanner)/iu, "التصوير المقطعي الدقيق", /دقيق|مجهري|micro/iu, true),
 ];
 const EXCLUSIVE = [
   ["mouse", { en: /\b(?:mouse|mice|murine)\b/i, fr: /\bsouris\b/iu, ar: /فئران|الفأر/u }],
