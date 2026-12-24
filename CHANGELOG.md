@@ -1,5 +1,23 @@
 # Changements
 
+## 2.1.0, GENESIS ZERO
+
+### Nouveau
+- Politique « zéro dépense d'API », activée d'origine : quatre verrous, registre de chaque opération, export JSON et CSV.
+- Rédaction sur l'ordinateur en français, anglais et arabe, avec un modèle local installé en un clic, licence et empreinte vérifiées.
+- Dossier de preuves : chaque phrase d'un article est reliée à la phrase exacte du résumé, dans les trois langues.
+- Contrôles ajoutés : groupes échangés, sens inversé, signe, portée, terminologie, médicament mal transcrit, nombre en lettres, copie, phrase restée en anglais.
+- Contrôle du sens par un second modèle, distinct du rédacteur.
+- Fiche factuelle trilingue quand aucun modèle n'est disponible.
+- File de relecture : rien n'est publié sans votre accord.
+- Tableau économique, relevé du matériel, essais de la méthode de classement, thème clair.
+- Schéma de l'étude et graphique des rapports de risque, tracés à partir du résumé.
+
+### Modifié
+- Couvertures en 3D calculées sur l'ordinateur, à partir de la vraie molécule quand PubChem la donne. Les anciennes montraient des courbes et des séquences inventées.
+- Le classement reconnaît la famille d'un médicament à son nom.
+- Un plafond de 0 signifie zéro, partout.
+
 ## 2.0.0, CARROUSEL GENESIS
 
 ### Nouveau

@@ -1,6 +1,6 @@
 {
   "name": "carrousel-genesis",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "CARROUSEL GENESIS : veille scientifique pharmaceutique trilingue, application Windows et moteur Node.js.",
   "type": "module",
   "private": true,

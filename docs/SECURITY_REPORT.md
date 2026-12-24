@@ -27,13 +27,27 @@
 - Le texte d'un résumé est transmis comme donnée balisée. Même si une consigne cachée était suivie, l'article passerait par le contrôle des nombres, unités et citations.
 - Une image générée est toujours étiquetée comme conceptuelle.
 
+## Politique « zéro dépense »
+
+Un appel facturable doit franchir quatre verrous indépendants, tous fermés par défaut :
+
+1. tout fournisseur qui n'est pas déclaré gratuit est refusé, « facturation inconnue » comprise ;
+2. les plafonds d'API valent zéro, et zéro veut dire zéro, quels que soient les montants des réglages ;
+3. seules huit sources publiques et la boucle locale sont joignables ; les redirections sont contrôlées une à une et les jetons ne suivent jamais vers un autre hôte ;
+4. les clés payantes restent dans le coffre : le moteur ne les reçoit pas.
+
+Une valeur de réglage abîmée ou inconnue vaut « stricte ». Quitter cette politique demande un geste de l'utilisateur dans les réglages. Aucun agent n'en a le pouvoir.
+
+Le moteur d'IA local n'écoute que sur `127.0.0.1`, derrière un jeton. Les modèles viennent d'adresses figées, avec empreinte vérifiée ; ces adresses ne sont ouvertes que pendant une installation demandée. Une consigne cachée dans un résumé est retirée du dossier, le modèle ne la voit pas et l'article part en relecture.
+
 ## Données envoyées à l'extérieur
 
 | Destinataire | Contenu |
 |---|---|
 | NCBI | requêtes par sujet, identifiants d'articles ; adresse e-mail et clé seulement si vous les saisissez |
 | ClinicalTrials.gov, Europe PMC, Crossref, PubChem, UniProt, PDB, openFDA | identifiants et noms de molécules |
-| Anthropic | résumé public de l'étude et consignes, si une clé est enregistrée |
+| Hugging Face | téléchargement d'un modèle, seulement quand vous le demandez |
+| Anthropic | rien en politique « zéro dépense » ; sinon, résumé public de l'étude et consignes, si une clé est enregistrée |
 | OpenAI | description d'image, si vous activez ce choix |
 
 L'application n'envoie aucune statistique d'usage et ne cherche pas de mise à jour.

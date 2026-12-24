@@ -10,7 +10,7 @@
 
 ## Premier lancement
 
-Genesis travaille tout de suite, sans clé, avec des extraits fidèles des résumés. Pour des articles rédigés en trois langues, enregistrez une clé Anthropic dans « Réglages ». Les plafonds sont de 5 $ par jour et 100 $ par mois ; vous pouvez les baisser avant de saisir la clé.
+Genesis travaille tout de suite, sans clé, avec des fiches factuelles en trois langues. Pour des articles rédigés, installez un modèle local depuis « Réglages » : c'est gratuit et rien ne quitte l'ordinateur. Voir [WINDOWS_RECIPE](WINDOWS_RECIPE.md).
 
 ## Reprendre les articles du téléphone
 

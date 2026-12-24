@@ -39,6 +39,36 @@ Fenêtre (ui/)  ──genesis://app, lecture──▶  Processus principal (desk
 
 Sans clé Anthropic, les étapes 5 et 6 sont tenues par un bot qui compose un extrait fidèle. Le reste ne change pas.
 
+## GENESIS ZERO : la chaîne sans facture d'API
+
+En politique `ZERO_API_STRICT`, celle d'origine, les étapes de rédaction changent. Les civilisations et leurs autres missions restent les mêmes.
+
+| Mission | Travail | Moyen |
+|---|---|---|
+| `veritas.dossier` | étude, population, groupes, critère, résultats, limites, financement ; chaque élément relié à sa phrase ; inconnu = `null` | règles |
+| `scriptoria.master` | article maître en anglais, phrases rattachées à leurs preuves, structure imposée | modèle local |
+| `scriptoria.translate` | français puis arabe, phrase par phrase, terminologie imposée | modèle local |
+| contrôle intégré | nombres, signes, unités, groupes, sens, causalité, portée, médicaments, langue, copie ; une réécriture, sinon la phrase est retirée des trois langues | règles |
+| `veritas.fidelity` | comparaison de l'article entier à la source | règles |
+| `veritas.semantic` | proximité de chaque phrase avec sa preuve et entre langues | second modèle local, distinct du rédacteur |
+| `scriptoria.sheet` | fiche factuelle trilingue si le modèle manque, échoue ou laisse trop de trous | règles |
+| `visualis.illustrate` | couverture en 3D, à partir de la vraie molécule quand PubChem la donne | calcul local |
+| `council.publish` | file de relecture ; publication seulement si vous l'autorisez | règles |
+
+| Fichier | Rôle |
+|---|---|
+| `governor.js` | politique de coût, plafonds, seule sortie réseau du moteur |
+| `ledger.js`, `meter.js` | registre des opérations, compteur par mission |
+| `resources.js` | relevé du matériel, sans droit d'administrateur |
+| `local/` | catalogue approuvé, installation vérifiée, moteur llama.cpp, rédacteur |
+| `science/{dossier,context,glossary,names,originality,semantic,factsheet}.js` | preuves et contrôles |
+| `visual/` | rendu 3D, compositions, encodage JPEG |
+| `evolution.js` | boucle hypothèse, essai, réserve, décision par règles |
+
+Le modèle tourne dans `llama-server`, sur la boucle locale, avec un jeton tiré au hasard à chaque démarrage. Il n'est chargé qu'à la demande et rend la mémoire après quatre minutes sans travail. Une seule mission l'utilise à la fois.
+
+Les rôles économiques (économiste en chef, relevé des ressources, arène, optimiseur, mémoire, fabrique locale, valeur) sont des responsabilités portées par ces modules et par quatre agents, pas des processus de plus.
+
 ## Bots et agents
 
 Un **bot** suit des règles écrites et ne coûte rien. Un **agent** appelle un modèle, sous budget. Chaque appel d'outil passe par `ctx.use()`, qui vérifie la liste de l'agent et celle de sa civilisation. Aucun outil ne permet de modifier le code, les droits, les réglages ou les plafonds.
