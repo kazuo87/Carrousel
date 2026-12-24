@@ -71,6 +71,17 @@ function article(a) {
               { class: "row", style: { "margin-top": "12px" } },
               button(t("council.publish"), () => decide("publish"), { class: "main", "data-key": "publish" }),
               button(t("council.withdraw"), () => decide("withdraw"), { "data-key": "withdraw" }),
+              a.mode === "sheet" && app.state.local.ready
+                ? button(
+                    t("carrousel.rewrite"),
+                    async () => {
+                      const r = await send("POST", `/api/articles/${a.id}/rewrite`);
+                      app.notify(r.ok ? t("carrousel.rewriting") : t("common.failed", { reason: outcomeName(r.error) }));
+                      app.go("carrousel", { status: "review" });
+                    },
+                    { "data-key": "rewrite" },
+                  )
+                : null,
             ),
           )
         : null,

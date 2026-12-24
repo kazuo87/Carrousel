@@ -544,6 +544,25 @@ export class Genesis {
     };
   }
 
+  /** Fiche en attente, reprise par le modèle local. S'il échoue, la même fiche revient. */
+  rewrite(id) {
+    if (!this.localReady) return { ok: false, error: "no-model" };
+    return this.db.tx(() => {
+      const sheet = this.archive.dropSheet(id);
+      if (!sheet) return { ok: false, error: "introuvable" };
+      return {
+        ok: true,
+        ...this.engine.create({
+          type: "veritas.dossier",
+          cycleId: this.newCycle(),
+          priority: 9,
+          inputs: { topicId: sheet.topic_id, pmid: sheet.pmid },
+          dedupeKey: `write:${sheet.pmid}`,
+        }),
+      };
+    });
+  }
+
   prune() {
     const at = this.now();
     const old = new Date(at.getTime() - 90 * 86_400_000).toISOString();

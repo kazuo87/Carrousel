@@ -661,6 +661,8 @@ export const TEXTS = {
   "review.weak": ["Phrases à relire en priorité", "Sentences to read first", "جمل تُراجع أولًا"],
   "carrousel.sheet": ["Fiche factuelle : composée par des règles à partir du résumé, sans modèle d'IA.", "Fact sheet: composed by rules from the abstract, without an AI model.", "بطاقة وقائع: أُعدّت بقواعد من الملخص دون نموذج ذكاء اصطناعي."],
   "carrousel.sheetWhy.no-model": ["Aucun modèle local n'est installé.", "No local model is installed.", "لا نموذج محلي مثبّت."],
+  "carrousel.rewrite": ["Rédiger avec le modèle local", "Write with the local model", "الكتابة بالنموذج المحلي"],
+  "carrousel.rewriting": ["Rédaction demandée : l'article reviendra dans « À relire ».", "Writing requested: the article will come back under “To review”.", "طُلبت الكتابة: سيعود المقال إلى «للمراجعة»."],
   "carrousel.localBy": ["Rédigé sur cet ordinateur par {model}, contrôlé par VERITAS", "Written on this computer by {model}, checked by VERITAS", "كتبه {model} على هذا الحاسوب ودقّقته VERITAS"],
   "carrousel.abstractBadge": ["Résumé uniquement", "Abstract only", "الملخص فقط"],
   "carrousel.funding": ["Financement déclaré", "Declared funding", "التمويل المعلن"],

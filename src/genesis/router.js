@@ -110,6 +110,7 @@ export function createGenesisRouter(g) {
       const a = g.archive.article(id);
       return a ? ok({ ...a, dossier: g.kv(`dossier:${a.source?.pmid}`) }) : missing;
     },
+    "POST /api/articles/:id/rewrite": (_q, { id }) => outcome(g.rewrite(id)),
     "POST /api/articles/:id/decision": (_q, { id }, body) => {
       const r = g.db.tx(() => {
         const done = g.archive.decide(id, body?.action);

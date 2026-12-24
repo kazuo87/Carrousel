@@ -192,9 +192,13 @@ export class Archive {
   }
 
   /** Contre-pression : inutile de rédiger ce que personne ne pourra relire, ou plus vite que le modèle ne l'écrit. */
-  pressure() {
-    const backlog = this.db.get("SELECT count(*) n FROM articles WHERE status = 'review'").n;
-    if (!this.settings.get("autoPublish") && backlog >= this.settings.get("maxReviewBacklog")) return "backlog";
+  pressure({ writer = true } = {}) {
+    const waiting = (clause) => this.db.get(`SELECT count(*) n FROM articles WHERE status = 'review' AND ${clause}`).n;
+    const max = this.settings.get("maxReviewBacklog");
+    if (!this.settings.get("autoPublish")) {
+      // Les fiches composées avant l'installation d'un modèle ne doivent pas l'empêcher ensuite de travailler.
+      if (writer ? waiting("mode IS NOT 'sheet'") >= max : waiting("mode = 'sheet'") >= Math.min(max, 40)) return "backlog";
+    }
     const writing = this.db.get(
       "SELECT count(*) n FROM missions WHERE type IN ('scriptoria.master','scriptoria.translate') AND state IN ('QUEUED','RUNNING','RETRYING','PAUSED')",
     ).n;
@@ -296,6 +300,16 @@ export class Archive {
     this.dropCandidate(src.pmid);
     if (status === "published")
       this.db.run("INSERT INTO publication_ledger (day_key, topic_id, article_id, at) VALUES (?, ?, ?, ?)", day, article.topic.id, article.id, at);
+  }
+
+  /** Retire une fiche en attente pour laisser place à une rédaction. Une fiche publiée ne bouge pas. */
+  dropSheet(id) {
+    const row = this.db.get("SELECT pmid, topic_id FROM articles WHERE id = ? AND status = 'review' AND mode = 'sheet'", id);
+    if (!row) return null;
+    this.db.run("DELETE FROM claims WHERE article_id = ?", id);
+    this.db.run("DELETE FROM articles_fts WHERE id = ?", id);
+    this.db.run("DELETE FROM articles WHERE id = ?", id);
+    return row;
   }
 
   /** Décision humaine sur un article en revue. */

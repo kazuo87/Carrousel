@@ -78,7 +78,7 @@ export const MISSION_TYPES = [
       const start = (ctx.kv("topicCursor") ?? 0) % topics.length;
       const order = topics.map((_, i) => topics[(start + i) % topics.length]);
       const full = [];
-      const pressure = ctx.archive.pressure();
+      const pressure = ctx.archive.pressure({ writer: !ctx.zero || ctx.local.ready });
       for (const t of order) {
         if (tried.has(t.id)) continue;
         const { used, cap, open } = ctx.archive.capacity(t.id, ctx.mission.cycleId);

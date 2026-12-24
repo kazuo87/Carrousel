@@ -17,6 +17,7 @@ export const ROUTES = [
   ["GET", "/api/articles"],
   ["GET", "/api/articles/:id"],
   ["POST", "/api/articles/:id/decision"],
+  ["POST", "/api/articles/:id/rewrite"],
   ["POST", "/api/articles/:id/feedback"],
   ["GET", "/api/radar"],
   ["GET", "/api/publications/:id"],

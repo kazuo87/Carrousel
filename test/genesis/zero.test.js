@@ -331,3 +331,24 @@ test("cache de rédaction : même demande, aucun calcul ; source, modèle ou ré
   g.archive.setRetraction(pmid, "retracted");
   assert.equal(g.db.get("SELECT count(*) n FROM cache WHERE namespace = 'generation' AND key LIKE ?", `ia:${pmid}:%`).n, 0);
 });
+
+test("modèle installé après coup : les fiches en attente ne bloquent pas la rédaction et peuvent être reprises", async () => {
+  const local = new FakeLocal({ ready: false });
+  const w = await openWorld({ local, settings: { ...ZERO, maxReviewBacklog: 2 } });
+  await w.cycle();
+  w.clock.at += 360_000;
+  await w.cycle();
+  w.clock.at += 360_000;
+  await w.cycle();
+  const modes = () => Object.fromEntries(w.g.db.all("SELECT mode, count(*) n FROM articles GROUP BY mode").map((r) => [r.mode, r.n]));
+  assert.deepEqual(modes(), { sheet: 2 }, "au-delà de la limite, collecte seule");
+  Object.assign(local, new FakeLocal());
+  w.clock.at += 360_000;
+  await w.cycle();
+  assert.deepEqual(modes(), { local: 1, sheet: 2 });
+  const sheet = w.g.db.get("SELECT id FROM articles WHERE mode = 'sheet'").id;
+  assert.equal(w.g.rewrite(sheet).ok, true);
+  assert.ok(await w.g.engine.idle());
+  assert.equal(w.g.archive.article(sheet).mode, "local", "la fiche est devenue un article");
+  assert.equal(w.g.rewrite(sheet).ok, false, "un article rédigé n'est pas réécrit par cette voie");
+});
