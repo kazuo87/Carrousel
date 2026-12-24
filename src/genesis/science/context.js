@@ -6,7 +6,7 @@ import { extractNumbers, normalizeText, NumberIndex } from "./numbers.js";
 import { drugKey } from "./entities.js";
 
 const CONTROL = {
-  en: /\b(?:placebo|control(?:s| group| arm)?|comparator|comparison group|chemotherapy|standard(?: of)? care|usual care|reference (?:product|group|biologic|insulins?|\w+(?:mab|cept|stim))|originator|vehicle|untreated)\b/gi,
+  en: /\b(?:placebo|control(?:s| group| arm)?|comparator|comparison group|chemotherapy|standard(?: of)? care|usual care|reference (?:products?|groups?|biologics?|formulations?|insulins?|\w+(?:mab|cept|stim))|originator|vehicle|untreated)\b/gi,
   fr: /(?:\bplacebo\b|\bgroupe (?:témoin|contrôle|de comparaison|de référence)\b|\btémoins?\b|\bcomparateur\b|\bchimiothérapie\b|\bsoins (?:courants|standards?|habituels)\b|\btraitement (?:standard|habituel|de référence|de comparaison)\b|\b(?:produit|médicament) de référence\b|\bvéhicule\b|\bnon traités?\b)/giu,
   ar: /(?:الوهمي|وهمي|الغفل|مجموعة المقارنة|علاج المقارنة|المجموعة الضابطة|مجموعة التحكم|الضابطة|العلاج الكيميائي|الرعاية (?:المعتادة|القياسية|المعيارية)|العلاج (?:المعتاد|القياسي|المعياري)|المنتج المرجعي|الدواء المرجعي|المرجعي)/gu,
 };

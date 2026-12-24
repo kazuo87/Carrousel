@@ -14,6 +14,10 @@ Set-Content -Encoding utf8 "$portable/portable.txt" "Version portable de CARROUS
 Compress-Archive -Path $portable -DestinationPath "$release/CARROUSEL_GENESIS_Portable.zip" -CompressionLevel Optimal -Force
 
 git archive --format=zip --prefix=CARROUSEL_GENESIS_Source/ -o "$release/CARROUSEL_GENESIS_Source.zip" HEAD
+# Modifications depuis CARROUSEL GENESIS 2.0 (commit 0c42219), applicables avec « git apply ».
+git diff --binary --output="$release/GENESIS_ZERO.patch" 0c4221953a3cb4e45f806e424788e17b0b38e269 HEAD
+if ($LASTEXITCODE -ne 0) { throw "correctif non produit" }
+Copy-Item "docs/MANIFESTE_ZERO.md", "docs/WINDOWS_RECIPE.md", "docs/FINAL_REPORT_GENESIS_ZERO.md" $release
 
 $signature = Get-AuthenticodeSignature "$portable/CARROUSEL_GENESIS.exe"
 Write-Output "Signature : $($signature.Status)"

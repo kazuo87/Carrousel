@@ -219,7 +219,7 @@ export function repairRequest(items, dossier, lang) {
       "number-in-words": `write the number with digits instead of "${i.value}"`,
       "wrong-language": `not written in ${LANGUAGE[lang]}`,
       "number-lost": `these numbers are missing: ${i.value}`,
-      "drug-missing": `the drug ${i.value} must be named`,
+      "drug-missing": `write the drug name with exactly this spelling: ${i.value}`,
       fragment: "incomplete sentence",
       "no-reference": "no evidence cited",
     })[i.code] ?? i.code;
