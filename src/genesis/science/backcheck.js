@@ -4,6 +4,7 @@
  * jamais rencontrée (« hyperthyroidism » pour « hyperparathyroidism ») ressort d'elle-même.
  * Le résultat oriente la relecture : il ne supprime aucune phrase.
  */
+import { GLOSSARY } from "./glossary.js";
 import { normalizeText } from "./numbers.js";
 
 /* Racines de mots médicaux. Les verbes et adjectifs courants (« evaluated », « several ») ont trop de synonymes. */
@@ -20,11 +21,24 @@ const MEDICAL = new RegExp(
 );
 const SAME = [
   ["cohort", "group"],
+  ["dialysis", "hemodialysis", "haemodialysis"],
+  ["dose", "dosing", "dosage"],
+  ["myeloid", "marrow"],
+  ["bleeding", "hemorrhage", "haemorrhage"],
+  ["isolate", "strain"],
+  ["vaccine", "immunization", "immunisation"],
+  ["relapse", "recurrence", "recurrent"],
+  ["inhibit", "suppress", "block"],
+  ["pregnancy", "gestation"],
+  ["toxic", "poison"],
+  ["placebo", "dummy"],
+  ["hypertension", "pressure"],
+  ["hypotension", "pressure"],
   ["gastric", "stomach"],
   ["renal", "kidney", "nephr"],
   ["hepatic", "liver"],
   ["cardiac", "heart", "cardio"],
-  ["cutaneous", "skin", "dermal"],
+  ["cutaneous", "skin", "dermal", "cutis"],
   ["pulmonary", "lung"],
   ["ocular", "eye", "ophthalm"],
   ["tumor", "tumour", "cancer", "neoplas", "carcinoma"],
@@ -64,6 +78,8 @@ function alike(a, b) {
 export function drift(master, back) {
   const a = [...new Set(words(master))];
   const b = [...new Set(words(back))];
+  // Un terme imposé (« median », « hyperparathyroidism ») a déjà été vérifié dans la version arabe elle-même.
+  const imposed = (w) => GLOSSARY.some((g) => g.strict && g.en.test(w));
   const missing = (from, to) => from.filter((w) => MEDICAL.test(w) && !to.some((x) => alike(w, x)));
-  return { lost: missing(a, b), added: missing(b, a) };
+  return { lost: missing(a, b).filter((w) => !imposed(w)), added: missing(b, a) };
 }

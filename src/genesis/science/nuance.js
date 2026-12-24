@@ -263,6 +263,14 @@ export function checkNuance({ text, lang, quotes, source = quotes.join(" "), mas
     !/\b(?:cohorts?|groups?|blocks?|sets?|each|per)\b/i.test(plain)
   )
     issues.push({ severity: "critical", code: "qualifier-lost", value: each[0].trim() });
+  // Ni « three cohorts » : trois patients par cohorte, le nombre de cohortes n'est pas dit.
+  if (
+    each &&
+    new RegExp(`\\b(?:${each[1]}|${SPELLED.indexOf(each[1].toLowerCase()) + 1 || each[1]})\\s+(?:[a-z]+\\s+)?(?:cohorts|groups|blocks|sets)\\b`, "i").test(
+      plain,
+    )
+  )
+    issues.push({ severity: "critical", code: "qualifier-lost", value: each[0].trim() });
   const merged = mergedPair(plain, quotes);
   if (merged) issues.push({ severity: "critical", code: "pair-merged", value: merged });
   const suffix = lostSuffix(plain, reference);

@@ -111,6 +111,14 @@ export const GLOSSARY = [
   E(/\bhypogly\w+/i, "hypoglycémie", /hypoglyc/iu, "نقص سكر الدم", /نقص|انخفاض|هبوط/u, true),
   E(/\bhypergly\w+/i, "hyperglycémie", /hyperglyc/iu, "فرط سكر الدم", /فرط|ارتفاع/u, true),
   E(/\bhyperparathyroid\w*/i, "hyperparathyroïdie", /hyperparathyro/iu, "فرط نشاط جارات الدرقية", /جارات|جار الدرقية|دريقات/u, true),
+  E(
+    /\bparathyroid\b/i,
+    "parathyroïdien (hormone parathyroïdienne)",
+    /parathyro/iu,
+    "جارات الدرقية (هرمون جارات الدرقية)",
+    /جارات|جار الدرقية|دريقات|الدريقية|PTH/u,
+    true,
+  ),
   E(/\bhypoparathyroid\w*/i, "hypoparathyroïdie", /hypoparathyro/iu, "قصور جارات الدرقية", /جارات|جار الدرقية|دريقات/u, true),
   E(
     /\bhypo(?:calc|kal|natr|phosph|magnes|albumin)\w+/i,

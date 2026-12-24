@@ -284,6 +284,7 @@ test("nuances : borne, qualificatif, classe, superlatif et test statistique gard
   assert.deepEqual(codes("No adverse events related to the intervention were reported.", safe), []);
   const phase1 = "In Phase I, cohorts of three patients received ibrutinib 560 mg or 420 mg once daily.";
   assert.deepEqual(codes("Phase I involved three patients receiving 560 mg or 420 mg of ibrutinib.", phase1), ["qualifier-lost"]);
+  assert.deepEqual(codes("Phase I involved three patient cohorts receiving 560 mg or 420 mg of ibrutinib.", phase1), ["qualifier-lost"]);
   assert.deepEqual(codes("In Phase I, cohorts of three patients took 560 mg or 420 mg of ibrutinib.", phase1), []);
   const mg =
     "Least-squares mean change at week 26 for MG-ADL and QMG total scores for gefurulimab vs placebo were -4.2 vs -2.6 (difference, -1.6; P < .001) and -4.5 vs -2.4 (difference, -2.1; P < .001), respectively.";
@@ -374,7 +375,9 @@ test("retraduction : un mot médical perdu ressort, un synonyme non", async () =
   assert.deepEqual(lost("The most common events were upper respiratory tract infection.", "Upper respiratory tract events were the most common."), [
     "infection",
   ]);
-  assert.deepEqual(lost("Patients with secondary hyperparathyroidism", "Patients with secondary hyperthyroidism"), ["hyperparathyroidism"]);
+  assert.deepEqual(lost("Effect on adrenal hormone and pancreatitis", "Effect on hormone and stomach ache"), ["pancreatitis"]);
+  assert.deepEqual(lost("Patients receiving hemodialysis", "Patients receiving renal dialysis"), []);
+  assert.deepEqual(lost("A median of 3 regimens", "An average of 3 lines of therapy"), [], "la médiane est déjà vérifiée en arabe");
   assert.deepEqual(lost("Gastric cancer represents a primary cause of cancer mortality.", "Stomach cancer represents a major cause of cancer deaths."), []);
   assert.deepEqual(lost("Performance in cohorts treated with natalizumab.", "Performance in natalizumab treated groups."), []);
   assert.deepEqual(lost("Extensive automatic drug delivery was tested.", "Wide use of machines to give the drug was tried."), []);
