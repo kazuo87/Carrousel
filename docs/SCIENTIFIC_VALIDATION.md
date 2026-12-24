@@ -31,14 +31,19 @@ L'application s'en sert aussi : la méthode de classement ne peut évoluer qu'en
 2. **Article maître** en anglais, langue de la source. Chaque phrase déclare les preuves dont elle vient.
 3. **Versions française et arabe**, phrase par phrase, avec une terminologie imposée.
 4. Chaque phrase, dans chaque langue, est comparée à ses seules preuves. Fautive, elle est réécrite une fois avec le motif du refus. Encore fautive, elle est retirée des trois langues.
-5. L'article entier est contrôlé, puis un second modèle compare le sens.
-6. Trop de phrases perdues, modèle absent ou en échec : une **fiche factuelle** composée par règles, annoncée comme telle.
+5. L'arabe est retraduit à l'aveugle vers l'anglais ; un mot médical perdu fait retraduire la phrase, puis la signale si le doute reste.
+6. L'article entier est contrôlé, puis un second modèle compare le sens.
+7. Trop de phrases perdues, modèle absent ou en échec : une **fiche factuelle** composée par règles, annoncée comme telle.
 
 Tout part en relecture. Le modèle qui écrit ne valide jamais son propre travail.
 
 ### Ce qui est contrôlé phrase par phrase
 
 Nombre absent, arrondi, unité changée ou perdue, signe inversé, effectif confondu avec une durée, valeur attribuée à l'autre groupe, groupe ajouté, résultat nul changé en effet ou l'inverse, sens inversé, causalité tirée d'une étude observationnelle, médicament absent ou mal nommé, terme scientifique changé (médiane, agoniste, espèce animale, insu…), nombre écrit en lettres, phrase restée en anglais, alphabets mêlés, reprise mot à mot du résumé.
+
+Ajoutés après relecture de vrais articles : borne perdue (« au moins 10 »), qualificatif perdu (« lié au traitement », « par cohorte », suffixe d'un biosimilaire), classe de médicament ou type d'étude absents de la source, superlatif ajouté, chiffres d'un critère attribués à deux, « significatif » sans test statistique.
+
+**Ces contrôles ne suffisent pas.** À la relecture, environ un article sur quatre garde une erreur importante en anglais et en français, et un sur deux en arabe : voir [BENCHMARK_REPORT](BENCHMARK_REPORT.md). Aucun article ne doit être publié sans être lu.
 
 ## Contrôle de l'article entier
 

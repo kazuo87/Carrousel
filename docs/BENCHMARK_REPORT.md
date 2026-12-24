@@ -106,7 +106,25 @@ La liste complète, dossier par dossier, est dans [zero/relecture-reserve.json](
 
 Chaque faute a donné une règle ou un terme imposé, et un essai permanent. Rejouées sur les 1 884 phrases déjà produites, les règles nouvelles repèrent les 4 fautes de sens connues en anglais **sans aucune fausse alerte**, et corrigent 11 « significatif » abusifs. Une faute reste sans parade : l'hypertension de l'œil rendue en arabe par l'hypertension artérielle.
 
-<!-- CONTROLE -->
+**Lot de contrôle, 16 études jamais vues**, tirage figé, Gemma 4 E4B : 16 articles complets sur 16, 15 passés par tous les contrôles, 0 appel payant. Gemma 4 E2B : 14 complets, 13 passés.
+
+| Dossiers avec au moins une erreur importante | Première mesure | Après correction |
+|---|---|---|
+| Anglais | 6 sur 22 (27 %) | 4 sur 16 (25 %, 10 à 49 %) |
+| Français | 7 sur 22 (32 %) | 4 sur 16 (25 %, 10 à 49 %) |
+| Arabe | 15 sur 22 (68 %) | 8 sur 16 (50 %, 28 à 72 %) |
+
+Les fautes déjà connues ont disparu, **mais d'autres sont apparues** : ajouter des règles ne fait presque pas baisser le total en anglais. Avec si peu de dossiers, l'écart en arabe n'est pas démontré non plus. Une des quatre erreurs de l'anglais venait de notre propre code, qui annonçait une « étude observationnelle » pour l'analyse d'un essai randomisé. Détail dans [zero/relecture-controle.json](zero/relecture-controle.json).
+
+Vitesse sur ce lot : 326 s en médiane, de 123 à 822 s. Les machines louées ne se valent pas : la même tâche y va de 3 à 12 jetons par seconde.
+
+### Un contrôle qui ne dépend pas d'une liste : la retraduction
+
+Le modèle retraduit l'arabe vers l'anglais sans voir l'original. Chaque mot médical de la phrase de départ doit s'y retrouver, à un synonyme près.
+
+Essai sur 90 phrases de 10 articles : 6 alertes, dont 5 vraies pertes de sens (« non antibiotique » devenu « non antimicrobien » trois fois, « infection » devenue « événements », « mésoporeuse » devenue « poreuse ») et un simple synonyme. La règle a été mise au point sur ces mêmes phrases : la mesure indépendante est celle du lot final. Une phrase signalée est retraduite une fois ; si le doute reste, elle est montrée en tête de la relecture, avec le mot en cause. Coût : 20 à 30 secondes par article.
+
+<!-- FINALE -->
 
 ## 3. Contrôles automatiques
 

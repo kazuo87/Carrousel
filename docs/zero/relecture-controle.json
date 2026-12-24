@@ -2,8 +2,8 @@
   "objet": "Relecture phrase par phrase des 16 dossiers de contrôle, Gemma 4 E4B, règles de rédaction de la version 1163bce",
   "relu_par": "l'IA qui a écrit le code, pas une personne du métier",
   "critere": "le même que pour relecture-reserve.json",
-  "critiques": "nombre inventé, effet inversé, groupes échangés, citation inexistante : 0 sur 16",
-  "remarque": "43072760 et 42507440 : relus sur la première exécution. Les dossiers 42592097, 42915009, 42504259, 42648582, 42675744, 42920623 et 42504735 : relus sur la seconde, mêmes règles, faite pour essayer la retraduction. 42504735 a été bloqué par les contrôles, faute de nommer le médicament.",
+  "critiques": "nombre inventé, effet inversé, groupes échangés, citation inexistante : 0 sur 16. Cas limite : 42507440, où des chiffres exacts sont attribués à un critère de trop.",
+  "remarque": "Neuf dossiers relus sur la première exécution ; 42592097, 42915009, 42504259, 42648582, 42675744, 42920623 et 42504735 relus sur la seconde, mêmes règles, faite pour essayer la retraduction. 42504735 a été bloqué par les contrôles, faute de nommer le médicament.",
   "autres_defauts": [
     "42790572 : titre énonçant une généralité, corrigé par une règle",
     "42914959 : renvois [A2, A11] restés dans le texte, retirés désormais par le code"
