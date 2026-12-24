@@ -25,6 +25,9 @@ const SMALL = Object.fromEntries(
 );
 const TENS = Object.fromEntries("twenty thirty forty fifty sixty seventy eighty ninety".split(" ").map((w, i) => [w, (i + 2) * 10]));
 const WORD = `(?:${[...Object.keys(SMALL), ...Object.keys(TENS), "hundred", "thousand"].join("|")})`;
+const DIGIT = "(?:zero|one|two|three|four|five|six|seven|eight|nine)";
+/** « 47 point four » et « forty-seven point four » : la décimale dictée en toutes lettres. */
+const POINT = new RegExp(`\\b(\\d+|${WORD}(?:(?:[ -])${WORD})*) point (${DIGIT}(?: ${DIGIT})*)\\b`, "gi");
 const SPELLED = new RegExp(`\\b${WORD}(?:(?:[ -]| and )${WORD})*\\b`, "gi");
 
 /**
@@ -32,20 +35,33 @@ const SPELLED = new RegExp(`\\b${WORD}(?:(?:[ -]| and )${WORD})*\\b`, "gi");
  * contrôles, et c'est là que les petits modèles se trompent. Jusqu'à dix, le mot reste : « two groups ».
  */
 export function wordsToDigits(text) {
-  return text.replace(SPELLED, (m) => {
-    let total = 0;
-    let part = 0;
-    for (const w of m.toLowerCase().split(/[ -]/)) {
-      if (w === "and") continue;
-      if (w === "hundred") part = (part || 1) * 100;
-      else if (w === "thousand") {
-        total += (part || 1) * 1000;
-        part = 0;
-      } else part += SMALL[w] ?? TENS[w];
-    }
-    const n = total + part;
-    return n > 10 ? String(n) : m;
-  });
+  return text
+    .replace(
+      POINT,
+      (_, whole, decimals) =>
+        `${/^\d/.test(whole) ? whole : spell(whole)}.${decimals
+          .toLowerCase()
+          .split(" ")
+          .map((w) => SMALL[w])
+          .join("")}`,
+    )
+    .replace(SPELLED, (m) => {
+      const n = spell(m);
+      return n > 10 ? String(n) : m;
+    });
+}
+function spell(m) {
+  let total = 0;
+  let part = 0;
+  for (const w of m.toLowerCase().split(/[ -]/)) {
+    if (w === "and") continue;
+    if (w === "hundred") part = (part || 1) * 100;
+    else if (w === "thousand") {
+      total += (part || 1) * 1000;
+      part = 0;
+    } else part += SMALL[w] ?? TENS[w];
+  }
+  return total + part;
 }
 
 /** Nombre de plus de dix écrit en lettres, en français ou en arabe : invérifiable, donc refusé. */

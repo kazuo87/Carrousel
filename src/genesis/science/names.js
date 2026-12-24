@@ -16,6 +16,8 @@ const fold = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 /** Le nom est-il présent, dans l'orthographe de la langue ? « Insulin degludec » vaut « insuline dégludec ». */
 export function namesDrug(text, drug) {
   const keys = (fold(text).match(/[A-Za-z][A-Za-z0-9-]{2,}/g) ?? []).map(drugKey);
+  // « insuline » a un nom arabe courant : l'exiger en lettres latines serait absurde.
+  if (/نسولين/u.test(text)) keys.push(drugKey("insulin"));
   const parts = fold(drug)
     .split(/[\s/]+/)
     .filter((w) => w.length > 3);
@@ -80,6 +82,28 @@ function distance(a, b) {
   return row[b.length];
 }
 
+/** Lecture d'un mot arabe comme transcription de ce nom, avec ses particules soudées ; null s'il ne lui ressemble pas. */
+function closest(word, drug) {
+  // P ou K initial muet : « psilocybin » se transcrit sans son P.
+  const want = latin(/^(?:ps|pt|kn|gn)/i.test(drug) ? drug.slice(1) : drug);
+  if (want.length < 3) return null;
+  // Conjonction, préposition et article peuvent être soudés au nom : on retient la lecture la plus proche.
+  const readings = [["", "", word], ...PARTICLES.map((re) => word.match(re)?.slice(1)).filter(Boolean)];
+  const best = readings
+    .map(([and, prep, stem]) => ({ and, prep, d: distance(arabic(stem), want) }))
+    .sort((a, b) => a.d - b.d || (b.and === "و") - (a.and === "و"))[0];
+  return best.d > (want.length >= 6 ? 1 : 0) ? null : best;
+}
+const PARTICLES = [
+  /^()()ال(.{4,})$/u,
+  /^([وف])()(.{4,})$/u,
+  /^([وف])()ال(.{4,})$/u,
+  /^()([بلك])(.{4,})$/u,
+  /^()([بك])ال(.{4,})$/u,
+  /^()(ل)ل(.{4,})$/u,
+  /^([وف])([بلك])(.{4,})$/u,
+];
+
 /**
  * Rend à un médicament transcrit en arabe son nom international. Une transcription qui ne correspond pas au nom
  * attendu reste telle quelle : elle sera refusée au contrôle, car c'est peut-être un autre médicament.
@@ -87,32 +111,24 @@ function distance(a, b) {
 export function latinize(text, drugs) {
   let out = text;
   for (const drug of drugs) {
+    if (namesDrug(out, drug)) continue;
     const words = drug.split(/\s+/);
-    if (words.length > 1 || namesDrug(out, drug)) continue;
-    // P ou K initial muet : « psilocybin » se transcrit sans son P.
-    const want = latin(/^(?:ps|pt|kn|gn)/i.test(drug) ? drug.slice(1) : drug);
-    if (want.length < 3) continue;
-    const margin = want.length >= 6 ? 1 : 0;
+    if (words.length > 1) {
+      // Nom composé : autant de mots arabes consécutifs, chacun correspondant au sien.
+      const run = new RegExp(`(?<![\\p{L}])${words.map(() => "([\\u0621-\\u064a]{4,})").join("\\s+")}(?![\\p{L}])`, "gu");
+      for (let m; (m = run.exec(out)); ) {
+        const read = m.slice(1).map((w, i) => closest(w, words[i]));
+        if (read.every(Boolean)) {
+          const name = `${read[0].and}${read[0].prep ? `${read[0].prep}ـ` : ""}${drug}`;
+          out = out.slice(0, m.index) + name + out.slice(m.index + m[0].length);
+          run.lastIndex = m.index + name.length;
+        } else run.lastIndex = m.index + m[1].length; // la suite peut commencer au mot suivant
+      }
+      continue;
+    }
     out = out.replace(/(?<![\p{L}])[\u0621-\u064a\u067e\u06a4\u06af]{4,}(?![\p{L}])/gu, (word) => {
-      // Conjonction, préposition et article peuvent être soudés au nom : on retient la lecture la plus proche.
-      const readings = [
-        ["", "", word],
-        ...[
-          /^()()ال(.{4,})$/u,
-          /^([وف])()(.{4,})$/u,
-          /^([وف])()ال(.{4,})$/u,
-          /^()([بلك])(.{4,})$/u,
-          /^()([بك])ال(.{4,})$/u,
-          /^()(ل)ل(.{4,})$/u,
-          /^([وف])([بلك])(.{4,})$/u,
-        ]
-          .map((re) => word.match(re)?.slice(1))
-          .filter(Boolean),
-      ];
-      const best = readings
-        .map(([and, prep, stem]) => ({ and, prep, d: distance(arabic(stem), want) }))
-        .sort((a, b) => a.d - b.d || (b.and === "و") - (a.and === "و"))[0];
-      return best.d > margin ? word : `${best.and}${best.prep ? `${best.prep}ـ` : ""}${drug}`;
+      const r = closest(word, drug);
+      return r ? `${r.and}${r.prep ? `${r.prep}ـ` : ""}${drug}` : word;
     });
   }
   return out;

@@ -158,6 +158,7 @@ test("nombres en toutes lettres : lus dans la source, refusés dans les versions
   const { judge } = await import("../../src/genesis/local/writer.js");
   assert.equal(wordsToDigits("Five hundred twenty-six adults in two groups"), "526 adults in two groups");
   assert.equal(wordsToDigits("One thousand two hundred and four, forty percent, one of ten"), "1204, 40 percent, one of ten");
+  assert.equal(wordsToDigits("Forty-seven point four percent versus 16 point seven percent"), "47.4 percent versus 16.7 percent");
   assert.equal(extractNumbers("Six hundred twelve patients", "en")[0].value, 612);
   // Erreur réelle d'un petit modèle pendant les essais : 526 devenu 52 en français et 72 en arabe.
   assert.equal(spelledNumber("Cinquante-deux adultes", "fr"), "Cinquante");
@@ -225,6 +226,8 @@ test("fautes réelles des petits modèles, relevées sur de vraies publications 
   );
   // Un nom transcrit retrouve son écriture internationale ; un autre médicament n'est jamais « corrigé ».
   assert.equal(latinize("العلاج بالسيلوسيبين وليزديكسامفيتامين", ["Psilocybin", "Lisdexamfetamine"]), "العلاج بـPsilocybin وLisdexamfetamine");
+  assert.equal(latinize("فعالية تريامسينولون أسيتونيد فوق المشيمية", ["Triamcinolone acetonide"]), "فعالية Triamcinolone acetonide فوق المشيمية");
+  assert.ok(namesDrug("مقارنة بالأنسولين degludec المرجعي", "Insulin degludec"));
   assert.equal(latinize("تحميل الدوميبتين", ["Donepezil"]), "تحميل الدوميبتين");
   assert.equal(latinize("دواء ريتوكسيماب", ["Adalimumab"]), "دواء ريتوكسيماب");
   assert.ok(namesDrug("Le triamcinolone acétonide", "Triamcinolone acetonide") && !namesDrug("La carboplatine", "Cisplatin"));
