@@ -7,15 +7,37 @@
 | Exigence | État | Preuve |
 |---|---|---|
 | 0 $ d'API, texte et images | **oui**, par construction et par mesure | quatre verrous testés ; 0 appel payant sur l'exécutable avec vrai modèle et vraies sources |
-| Rédaction locale FR, EN, AR | **oui** | Gemma 4 E4B, dossiers réels réservés |
+| Rédaction locale FR, EN, AR | **oui, avec relecture obligatoire** | Gemma 4 E4B sur études réelles jamais vues ; erreurs de sens relevées, surtout en arabe |
 | Aucune publication sans accord | **oui** | désactivée d'origine ; file « À relire » |
 | Collecte toutes les 6 minutes | **oui** | continue même si la rédaction ou la relecture prend du retard |
 | Huit civilisations, architecture, données conservées | **oui** | les 135 essais d'origine passent, dans le mode « nuage plafonné » qu'ils décrivent, avec un appel renommé dans l'un d'eux ; une vraie base 2.0 s'ouvre sans perte, après copie |
 | Classement au moins égal à l'ancien | **oui**, sur un lot neuf | 0,83 contre 0,68 |
+| Missions sans famine | **oui**, corrigé | essai dédié ; les huit civilisations travaillent dans l'exécutable |
 | Mode dégradé honnête | **oui** | fiche factuelle annoncée comme telle |
 | Windows : installeur, portable, fichier unique | **oui**, non signés | recette à chaque envoi |
 
-<!-- MESURES -->
+## Zero Cost Challenge
+
+Sur l'application compilée, dans une machine Windows louée par GitHub (2 cœurs, 4 fils, 16 Go, sans carte graphique), avec les vrais modèles et les vraies publications. L'application télécharge et vérifie elle-même ses modèles.
+
+| | Deux heures | Avec pannes |
+|---|---|---|
+| Cycles de six minutes | 20 | 10 |
+| Articles écrits par le modèle local | 20 | 10 |
+| Prêts à relire | 17 | 8 |
+| Retenus pour un doute sur le sens | 3 | 2 |
+| Doublons | 0 | 0 |
+| Publiés sans accord | 0 | 0 |
+| Appels payants, dépense d'API | 0, 0 $ | 0, 0 $ |
+| Phrases réécrites, retirées | 34, 20 | 15, 13 |
+| Pannes provoquées | aucune | moteur d'IA tué en pleine rédaction ; application tuée puis relancée |
+| Reprise | sans objet | oui, dans les deux cas |
+
+Un article demande environ quatre minutes : article maître 82 s, français 59 s, arabe 61 s, contrôle du sens 11 s, couverture 5 s. Énergie **estimée** : 22 Wh pour les vingt articles, soit environ 1,1 Wh chacun. Le registre complet est dans [zero/ZERO_COST_LEDGER.csv](zero/ZERO_COST_LEDGER.csv).
+
+Ces deux défis ont tourné sur la version `0067845`, antérieure aux dernières corrections.
+
+<!-- DEFI_FINAL -->
 
 ## Coût réel
 
