@@ -65,7 +65,7 @@ export function valueGroups(input, lang, arms) {
 
 const LEXICON = {
   en: {
-    none: /\b(?:no (?:statistically )?(?:significant )?(?:differences?|improvements?|effects?|benefits?|changes?|reductions?|increases?|associations?|evidence)|(?:did|does|do|was|were|is|are|had) not\b|not (?:significantly|statistically|superior|associated)|similar(?:ly)?|comparable|equivalen(?:t|ce)|non-?inferior(?:ity)?|unchanged|failed to)/gi,
+    none: /\b(?:no (?:statistically )?(?:significant )?(?:differences?|improvements?|effects?|benefits?|changes?|reductions?|increases?|associations?|evidence)|(?:did|does|do|was|were|is|are|had) not\b|not (?:significantly|statistically|superior|associated)|similar(?:ly)?|comparable|(?:bio-?)?equivalen(?:t|ce)|non-?inferior(?:ity)?|unchanged|failed to)/gi,
     up: /\b(?:increas\w*|rose|rais\w+|higher|greater|improv\w*|prolong\w*|longer|elevat\w*|enhanc\w*|superior\w*|more (?:frequent|common|often|likely|effective))\b/gi,
     down: /\b(?:decreas\w*|reduc\w*|lower\w*|fewer|fell|declin\w*|shorter|smaller|less|diminish\w*|worse\w*|inferior|suppress\w*)\b/gi,
   },
@@ -117,6 +117,22 @@ export function checkSentence({ text, lang, quotes, dossier, extra = [] }) {
   const issues = [];
   if (!quotes.length) return [{ severity: "critical", code: "no-reference" }];
   const index = new NumberIndex([...quotes, ...extra]);
+  // Petit nombre écrit en lettres : « one or more letters » pour « ≥ 15 letters » a échappé aux chiffres pendant les essais.
+  if (lang === "en")
+    for (const m of text.matchAll(/\b(two|three|four|five|six|seven|eight|nine|ten)\b(?! of\b)|\bone or more\b/gi)) {
+      const n = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }[m[0].toLowerCase().split(" ")[0]];
+      const said = quotes
+        .concat(extra)
+        .some((q) =>
+          new RegExp(
+            n === 1
+              ? "one or more|at least one|≥ ?1\\b"
+              : `\\b${n}\\b|\\b${m[0]}\\b${n === 2 ? "|both|twice|versus|vs|compared|either|pairs?|dual|double" : ""}`,
+            "i",
+          ).test(q),
+        );
+      if (!said) issues.push({ severity: "critical", code: "number-absent", value: m[0] });
+    }
   for (const n of extractNumbers(text, lang)) {
     const status = index.lookup(n);
     const trivial = !n.unit && n.decimals === 0 && n.value <= 10;

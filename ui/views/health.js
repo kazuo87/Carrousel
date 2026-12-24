@@ -1,14 +1,69 @@
-import { h } from "../lib/dom.js";
-import { get, desktop } from "../lib/api.js";
+import { h, button } from "../lib/dom.js";
+import { get, send, desktop } from "../lib/api.js";
 import { t } from "../lib/i18n.js";
 import { num, ago, bytes, time, seconds } from "../lib/format.js";
+import { app } from "../lib/app.js";
 import { facts, head, link, mark, table } from "../lib/parts.js";
 
+const mb = (n) => bytes(n * 1048576);
+/** Ce que l'ordinateur dit de lui-même. Ce qu'il tait est écrit, pas deviné. */
+function computer(r) {
+  const none = h("span", { class: "soft" }, t("resources.unknown"));
+  const gpu = r?.gpu.filter((g) => !g.virtual) ?? [];
+  return h(
+    "section",
+    {},
+    h("h2", {}, t("resources.title")),
+    r
+      ? facts([
+          [
+            t("resources.cpu"),
+            h(
+              "span",
+              {},
+              h("bdi", {}, r.cpu.name),
+              h("br"),
+              h("span", { class: "soft small" }, t("resources.cores", { cores: r.cpu.cores ?? "?", threads: r.cpu.threads })),
+            ),
+          ],
+          [t("resources.ram"), t("resources.ofFree", { free: mb(r.ram.freeMb), total: mb(r.ram.totalMb) })],
+          [
+            t("resources.gpu"),
+            gpu.length
+              ? h(
+                  "span",
+                  {},
+                  gpu.map((g) => h("p", {}, h("bdi", {}, g.name), g.vramMb ? `, ${mb(g.vramMb)}` : "")),
+                )
+              : none,
+          ],
+          [t("resources.disk"), r.disk ? t("resources.ofFree", { free: mb(r.disk.freeMb), total: mb(r.disk.totalMb) }) : none],
+          [t("resources.battery"), r.battery ? `${num(r.battery.charge)} %` : null],
+          [t("resources.temperature"), r.temperatureC ? `${num(r.temperatureC, 1)} °C` : none],
+          [t("resources.power"), r.energy.watts ? `${num(r.energy.watts, 1)} W` : none],
+        ])
+      : h("p", { class: "soft" }, t("resources.none")),
+    h(
+      "div",
+      { style: { "margin-top": "16px" } },
+      button(
+        t("resources.scan"),
+        async () => {
+          await send("POST", "/api/resources/scan");
+          app.notify(t("common.done"));
+        },
+        { "data-key": "scan" },
+      ),
+    ),
+  );
+}
+
 export default {
-  on: /^(source\.|ai\.|council\.new-day)/,
+  on: /^(source\.|ai\.|council\.new-day|resources\.|local\.)/,
   every: 15_000,
   async render() {
-    const [s, d] = await Promise.all([get("/api/health"), desktop().status()]);
+    const [s, d, { resources: r }] = await Promise.all([get("/api/health"), desktop().status(), get("/api/economy", { days: 1 })]);
+    const l = app.state.local;
     const state = (x) =>
       !x.ok && !x.failed
         ? mark("", t("health.unused"))
@@ -35,19 +90,30 @@ export default {
           })),
         ),
       ),
+      computer(r),
       h(
         "div",
         { class: "cols" },
         h(
           "section",
           {},
-          h("h2", {}, t("health.ai")),
+          h("h2", {}, t("local.title")),
+          h(
+            "p",
+            { style: { "margin-bottom": "22px" } },
+            !l.enabled
+              ? mark("", t("local.off"))
+              : l.ready
+                ? mark(l.running ? "run" : "ok", t(l.running ? "local.running" : "local.ready", { model: l.model }))
+                : mark("hold", t("local.absent")),
+          ),
+          h("h2", { style: { "margin-bottom": "14px" } }, t("health.ai")),
           h(
             "p",
             {},
             s.ai.circuitOpenUntil
               ? mark("bad", t("ai.circuit", { time: time(s.ai.circuitOpenUntil) }))
-              : mark({ ready: "ok", disabled: "", "no-credentials": "" }[s.ai.status] ?? "bad", t(`ai.${s.ai.status}`)),
+              : mark({ ready: "ok", disabled: "", "no-credentials": "", "zero-policy": "" }[s.ai.status] ?? "bad", t(`ai.${s.ai.status}`)),
           ),
         ),
         h(

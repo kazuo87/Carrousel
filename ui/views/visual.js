@@ -2,7 +2,7 @@ import { h, empty } from "../lib/dom.js";
 import { get } from "../lib/api.js";
 import { t } from "../lib/i18n.js";
 import { app } from "../lib/app.js";
-import { head, link, molecule, openEntity, openPublication, pairChart, tabs, version } from "../lib/parts.js";
+import { head, imageCaption, link, molecule, openEntity, openPublication, pairChart, tabs, version } from "../lib/parts.js";
 
 export default {
   on: /^article\./,
@@ -46,7 +46,7 @@ export default {
         ),
       );
     } else {
-      const { articles } = await get("/api/articles", { limit: 60 });
+      const { articles } = await get("/api/articles", { status: "visible", limit: 60 });
       if (kind === "conceptual")
         items = articles
           .filter((a) => a.image)
@@ -63,7 +63,11 @@ export default {
                 "figcaption",
                 {},
                 h("b", { lang: version(a).lang }, version(a).title),
-                h("span", { class: "soft" }, `${t("visual.conceptual")}. ${t("visual.by", { provider: a.image.provider })}`),
+                h(
+                  "span",
+                  { class: "soft" },
+                  `${a.image.nature === "structure" ? imageCaption(a.image) : t("visual.conceptual")}. ${t("visual.by", { provider: a.image.provider === "atelier" ? t("visual.atelier") : a.image.provider })}`,
+                ),
               ),
             ),
           );

@@ -1,9 +1,9 @@
 import { h, button } from "../lib/dom.js";
 import { get, send, desktop } from "../lib/api.js";
 import { t, pick, LANGS } from "../lib/i18n.js";
-import { num } from "../lib/format.js";
+import { num, bytes } from "../lib/format.js";
 import { app } from "../lib/app.js";
-import { head, tabs } from "../lib/parts.js";
+import { head, mark, tabs } from "../lib/parts.js";
 
 const save = async (patch) => {
   const r = await send("PATCH", "/api/settings", patch);
@@ -63,9 +63,101 @@ function keyField(name, status) {
   );
 }
 
+let watching = null;
+/** Modèles approuvés : taille, licence et mémoire annoncées avant tout téléchargement. */
+function localModels(l, s) {
+  const total = app.state.resources?.ram.totalMb;
+  const say = (r) => {
+    if (r && r.ok === false && r.error !== "cancelled") app.notify(t(`local.error.${r.error}`));
+    app.refresh();
+  };
+  // Pendant un téléchargement seulement : la page relit l'avancement, puis s'arrête.
+  clearTimeout(watching);
+  if (l.models.some((m) => m.job)) watching = setTimeout(() => app.view === "settings" && app.refresh(), 1500);
+  else if (l.last && !l.last.ok && l.last.at !== localModels.seen) {
+    localModels.seen = l.last.at;
+    app.notify(t(`local.error.${l.last.error}`));
+  }
+  return h(
+    "div",
+    { class: "models" },
+    [...l.models]
+      .sort((a, b) => (b.id === l.recommended) - (a.id === l.recommended) || (b.kind === "embedding") - (a.kind === "embedding") || b.size - a.size)
+      .map((m) =>
+        h(
+          "div",
+          { class: "model" },
+          h(
+            "div",
+            {},
+            h("b", {}, m.label),
+            h("span", { class: "soft" }, ` ${t(`local.role.${m.kind}`)}`),
+            m.id === l.recommended
+              ? h("span", { class: "tags", style: { display: "inline-flex", "margin-inline-start": "8px" } }, h("span", {}, t("local.recommended")))
+              : null,
+          ),
+          h("p", { class: "soft small" }, t("local.size", { size: bytes(m.size), ram: bytes(m.ramMb * 1048576), licence: m.licence })),
+          total && m.ramMb > total * 0.8 ? h("p", { class: "small" }, mark("hold", t("local.tooBig"))) : null,
+          m.job
+            ? [
+                h(
+                  "div",
+                  { class: "meter", role: "meter", "aria-valuemin": 0, "aria-valuemax": m.size, "aria-valuenow": m.job.received, "aria-label": m.label },
+                  h("i", { style: { width: `${(m.job.received / m.size) * 100}%` } }),
+                ),
+                h(
+                  "div",
+                  { class: "row" },
+                  h("span", { class: "small" }, t("local.progress", { done: bytes(m.job.received), total: bytes(m.size) })),
+                  button(t("local.cancel"), async () => say(await send("POST", "/api/local/cancel")), { class: "quiet" }),
+                ),
+              ]
+            : h(
+                "div",
+                { class: "row" },
+                m.installed
+                  ? [
+                      m.kind === "text" && m.id === s.localModel
+                        ? mark("ok", t("local.used"))
+                        : m.kind === "embedding"
+                          ? mark("ok", t("local.installed"))
+                          : button(t("local.use"), () => save({ localModel: m.id })),
+                      button(t("local.remove"), async () => say(await send("DELETE", `/api/local/${m.id}`)), { class: "quiet" }),
+                    ]
+                  : button(
+                      t("local.install"),
+                      async () => {
+                        if (m.kind === "text") await send("PATCH", "/api/settings", { localModel: m.id });
+                        say(await send("POST", `/api/local/${m.id}/install`));
+                      },
+                      { class: m.id === l.recommended ? "main" : "", "data-key": `install-${m.id}` },
+                    ),
+              ),
+        ),
+      ),
+    h(
+      "div",
+      { class: "row" },
+      button(
+        t("local.adopt"),
+        async () => {
+          const r = await desktop().adoptModel();
+          if (r.error === "cancelled") return;
+          app.notify(t(r.ok ? "local.adopted" : "local.error.unknown-file"));
+          app.refresh();
+        },
+        { class: "quiet" },
+      ),
+      h("span", { class: "soft small" }, t("local.free", { size: bytes(l.freeMb * 1048576) })),
+    ),
+  );
+}
+
 export default {
+  on: /^local\./,
   async render() {
-    const [{ settings: s, models }, d] = await Promise.all([get("/api/settings"), desktop().status()]);
+    const [{ settings: s, models }, d, local] = await Promise.all([get("/api/settings"), desktop().status(), get("/api/local")]);
+    const zero = s.costPolicy !== "CAPPED_CLOUD";
     const modelOptions = Object.entries(models).map(([id, m]) => [
       id,
       `${m.label}, ${num(m.input, 2)} $ / ${num(m.output, 2)} $${m.note ? ` (${t("settings.retention")})` : ""}`,
@@ -99,15 +191,67 @@ export default {
           (l) => app.setLanguage(l),
         ),
       ),
+      block(
+        t("settings.appearance"),
+        null,
+        tabs(
+          t("settings.appearance"),
+          ["dark", "light", "system"].map((k) => [k, t(`settings.appearance.${k}`)]),
+          s.appearance,
+          (v) => save({ appearance: v }),
+        ),
+      ),
+      h(
+        "section",
+        {},
+        h("h2", {}, t("settings.localAi")),
+        h("p", { class: "soft" }, t("local.note")),
+        h(
+          "div",
+          { class: "split" },
+          localModels(local, s),
+          h(
+            "div",
+            { class: "form" },
+            h(
+              "div",
+              {},
+              ["localEnabled", "semanticCheck", "pauseOnBattery", "localGpu"].map((k) => flag(s, k)),
+            ),
+            number(s, "localMaxHoursPerDay", { min: 0, max: 24, step: 0.5 }),
+            number(s, "localMaxMinutes", { min: 1, max: 60 }),
+            number(s, "localThreads", { min: 0, max: 64 }),
+          ),
+        ),
+      ),
       h(
         "div",
-        { class: "cols" },
+        { class: "flowcols" },
+        block(
+          t("settings.policy"),
+          t("settings.policyNote"),
+          choice(
+            t("settings.costPolicy"),
+            "costPolicy",
+            s.costPolicy,
+            [
+              ["ZERO_API_STRICT", t("settings.policyZero")],
+              ["CAPPED_CLOUD", t("settings.policyCapped")],
+            ],
+            (v) => save({ costPolicy: v }),
+          ),
+          zero ? null : [number(s, "dailyBudgetUsd", { min: 0, max: 1000, step: 0.5 }), number(s, "monthlyBudgetUsd", { min: 0, max: 20000, step: 1 })],
+        ),
         block(
           t("settings.rhythm"),
           null,
           flag(s, "autoRun"),
           number(s, "intervalMinutes", { min: 1, max: 1440 }),
           number(s, "maxPerTopicPerDay", { min: 0, max: 50 }),
+          number(s, "productionPerTopicPerDay", { min: 0, max: 240 }),
+          number(s, "maxReviewBacklog", { min: 1, max: 2000 }),
+          number(s, "concurrency", { min: 1, max: 6 }),
+          flag(s, "autoPublish"),
           choice(
             t("settings.timeZone"),
             "timeZone",
@@ -119,24 +263,19 @@ export default {
         block(
           t("settings.keys"),
           t("settings.keysNote"),
-          ["anthropic", "openai", "ncbi"].map((n) => keyField(n, d.vault.secrets[n])),
+          (zero ? ["ncbi"] : ["anthropic", "openai", "ncbi"]).map((n) => keyField(n, d.vault.secrets[n])),
         ),
-        block(
-          t("settings.budgets"),
-          t("costs.lede"),
-          number(s, "dailyBudgetUsd", { min: 0, max: 1000, step: 0.5 }),
-          number(s, "monthlyBudgetUsd", { min: 0, max: 20000, step: 1 }),
-          number(s, "concurrency", { min: 1, max: 6 }),
-        ),
-        block(
-          t("settings.ai"),
-          null,
-          flag(s, "aiEnabled"),
-          flag(s, "aiReview"),
-          choice(t("settings.modelWriting"), "modelWriting", s.modelWriting, modelOptions, (v) => save({ modelWriting: v })),
-          choice(t("settings.modelCanonical"), "modelCanonical", s.modelCanonical, modelOptions, (v) => save({ modelCanonical: v })),
-          choice(t("settings.modelReview"), "modelReview", s.modelReview, modelOptions, (v) => save({ modelReview: v })),
-        ),
+        zero
+          ? null
+          : block(
+              t("settings.ai"),
+              null,
+              flag(s, "aiEnabled"),
+              flag(s, "aiReview"),
+              choice(t("settings.modelWriting"), "modelWriting", s.modelWriting, modelOptions, (v) => save({ modelWriting: v })),
+              choice(t("settings.modelCanonical"), "modelCanonical", s.modelCanonical, modelOptions, (v) => save({ modelCanonical: v })),
+              choice(t("settings.modelReview"), "modelReview", s.modelReview, modelOptions, (v) => save({ modelReview: v })),
+            ),
         block(
           t("settings.topics"),
           null,
@@ -181,16 +320,18 @@ export default {
               }),
             ),
             flag(s, "onlineEnrichment"),
-            choice(
-              t("settings.imageProvider"),
-              "imageProvider",
-              s.imageProvider,
-              [
-                ["svg", t("settings.imageSvg")],
-                ["openai", t("settings.imageOpenai")],
-              ],
-              (v) => save({ imageProvider: v }),
-            ),
+            zero
+              ? null
+              : choice(
+                  t("settings.imageProvider"),
+                  "imageProvider",
+                  s.imageProvider,
+                  [
+                    ["svg", t("settings.imageSvg")],
+                    ["openai", t("settings.imageOpenai")],
+                  ],
+                  (v) => save({ imageProvider: v }),
+                ),
           ),
         ),
         block(

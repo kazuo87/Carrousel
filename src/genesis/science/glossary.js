@@ -27,6 +27,15 @@ export const GLOSSARY = [
   E(/\brats?\b/i, "rat", /\brats?\b/iu, "جرذان", /جرذ|جرذان/u, true),
   E(/\b(?:monkeys?|macaques?|primates?)\b/i, "singe, macaque", /singe|macaque|primate/iu, "قرود المكاك", /قرد|قرود|قردة|مكاك|رئيسيات/u, true),
   E(/\bnon-?inferior/i, "non-infériorité", /non[- ]inféri/iu, "عدم الدونية", /عدم (?:ال)?دونية|غير أدنى|لا يقل|ليس أدنى|غير دونية/u, true),
+  E(/\bagonists?\b|\bGLP-1 ?RAs?\b/i, "agoniste", /agoniste|GLP-1 ?RAs?\b/iu, "ناهض (ناهضات)", /ناهض|منبّه|منبه|محفّز|محفز|GLP-1 ?RAs?\b/u, true),
+  E(/\bantagonists?\b/i, "antagoniste", /antagoniste/iu, "مناهض (مناهضات)", /مضاد|مناهض|حاصر|مثبط/u, true),
+  E(/\bsuicid\w+ ideation|suicidal thoughts\b/i, "idées suicidaires", /(?:idées?|idéations?|pensées?) suicidaires?/iu, "أفكار انتحارية", /أفكار|تفكير/u, true),
+  E(/\bsham\b/i, "traitement simulé", /simul|factice|fictif/iu, "علاج صوري", /صوري|وهمي|كاذب/u, true),
+  E(/\brelative risk|risk ratio\b/i, "risque relatif (RR)", /risque relatif|rapport de risques?|\bRR\b/iu, "الخطر النسبي (RR)", /نسبي|نسبة|\bRR\b/u),
+  E(/\bbinge[- ]eating\b/i, "hyperphagie boulimique", /hyperphagie|boulimi/iu, "نهم الطعام", /نهم|شره/u),
+  E(/\bvisual acuity\b/i, "acuité visuelle", /acuité/iu, "حدة البصر", /حدة/u),
+  E(/\bremission\b/i, "rémission", /rémission/iu, "هدأة", /هدأة|هدوء|خمود/u),
+  E(/\brelapse\w*\b/i, "rechute", /rechut|récidiv/iu, "انتكاس", /انتكاس|نكس/u),
   E(/\bin vitro\b/i, "in vitro", /in vitro|en laboratoire|culture/iu, "في المختبر (in vitro)", /المختبر|مختبر|in vitro/iu, true),
   E(/\bplacebo\b/i, "placebo", /placebo/iu, "دواء وهمي", /وهمي|الغفل|بلاسيبو/u, true),
   E(
@@ -61,6 +70,14 @@ const EXCLUSIVE = [
   ["rat", { en: /\brats?\b/i, fr: /\brats?\b/iu, ar: /جرذ/u }],
   ["mean", { en: /\b(?:mean|average)\b/i, fr: /\bmoyenne?s?\b/iu, ar: /متوسط|المتوسط/u }],
   ["median", { en: /\bmedian\b/i, fr: /\bmédian/iu, ar: /وسيط/u }],
+  [
+    "antagonist",
+    {
+      en: /\bantagonist|\banti-|\bantibod|\bblock|\binhibit|\bantimicrob|\bantibiot|\bantivir|\bantifung|\bantagoni|\bagainst|\badverse/i,
+      fr: /\bantagoniste/iu,
+      ar: /(?:مضاد|مناهض|حاصر)(?:ات)? (?:ال)?مستقبل/u,
+    },
+  ],
   ["placebo", { en: /\bplacebo\b/i, fr: /\bplacebo\b/iu, ar: /وهمي/u }],
   ["hazard", { en: /\bhazard ratio\b/i, fr: /risque instantané|hazard ratio/iu, ar: /نسبة (?:ال)?(?:خطر|خطورة)/u }],
   ["odds", { en: /\bodds ratio\b/i, fr: /rapport de cotes|odds ratio/iu, ar: /الأرجحية/u }],
@@ -84,6 +101,7 @@ export function checkTerms({ text, lang, reference, translation }) {
         issues.push({ severity: "critical", code: "term-lost", value: `${reference.match(g.en)[0].toLowerCase()} = ${g[lang]}` });
   for (const [, re] of EXCLUSIVE)
     if (re[lang].test(text) && !re.en.test(reference)) {
+      // Un inhibiteur ou un bloqueur est légitimement rendu par « مضاد ».
       // متوسط sert aussi à dire « modéré » ou « intermédiaire » : on ne l'oppose qu'à une médiane.
       if (lang !== "en" && re.en.source.includes("mean") && !/\bmedian\b/i.test(reference)) continue;
       issues.push({ severity: "critical", code: "term-added", value: text.match(re[lang])[0] });

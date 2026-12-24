@@ -4,7 +4,23 @@ import { get, send } from "../lib/api.js";
 import { t, pick, plural } from "../lib/i18n.js";
 import { num, date, dateTime } from "../lib/format.js";
 import { app } from "../lib/app.js";
-import { facts, head, link, pairChart, studyName, topicName, verdictMark, version } from "../lib/parts.js";
+import {
+  effectChart,
+  facts,
+  gateMark,
+  head,
+  imageCaption,
+  link,
+  mark,
+  outcomeName,
+  pairChart,
+  studyDiagram,
+  studyName,
+  tabs,
+  topicName,
+  verdictMark,
+  version,
+} from "../lib/parts.js";
 
 function article(a) {
   const v = version(a);
@@ -13,6 +29,12 @@ function article(a) {
   // Extrait sans IA : seul le corps cite l'anglais, titres et repères restent dans la langue choisie.
   const quoted = a.bodyLanguage && a.bodyLanguage !== v.lang;
   const body = quoted ? { lang: a.bodyLanguage, dir: "ltr", class: "orig" } : {};
+  const decide = async (action) => {
+    const r = await send("POST", `/api/articles/${a.id}/decision`, { action });
+    app.notify(r.ok ? t("common.done") : t("common.failed", { reason: outcomeName(r.error) }));
+    app.go("carrousel", { status: "review" });
+  };
+  const weak = a.weak;
   const feedback = async (kind) => {
     await send("POST", `/api/articles/${a.id}/feedback`, { kind });
     app.notify(t("carrousel.thanks"));
@@ -24,12 +46,7 @@ function article(a) {
       "header",
       {},
       a.image
-        ? h(
-            "figure",
-            {},
-            h("img", { src: a.image.url, alt: a.image.alts?.[v.lang] ?? a.image.alt ?? "" }),
-            h("figcaption", {}, `${t("visual.conceptual")}. ${t("visual.conceptualNote")}`),
-          )
+        ? h("figure", {}, h("img", { src: a.image.url, alt: a.image.alts?.[v.lang] ?? a.image.alt ?? "" }), h("figcaption", {}, imageCaption(a.image)))
         : h("div"),
       h(
         "div",
@@ -43,6 +60,35 @@ function article(a) {
     h(
       "div",
       {},
+      a.status === "review"
+        ? h(
+            "div",
+            { class: "note review" },
+            h("p", {}, gateMark(a.gate)),
+            h("p", { class: "small" }, t("review.banner")),
+            h(
+              "div",
+              { class: "row", style: { "margin-top": "12px" } },
+              button(t("council.publish"), () => decide("publish"), { class: "main", "data-key": "publish" }),
+              button(t("council.withdraw"), () => decide("withdraw"), { "data-key": "withdraw" }),
+            ),
+          )
+        : null,
+      a.mode === "sheet"
+        ? h("p", { class: "note" }, `${t("carrousel.sheet")} ${a.evidence?.why === "no-model" ? t("carrousel.sheetWhy.no-model") : ""}`)
+        : null,
+      weak?.length
+        ? h(
+            "div",
+            { class: "note" },
+            h("h3", {}, t("review.weak")),
+            h(
+              "ul",
+              {},
+              weak.slice(0, 4).map((w) => h("li", { lang: w.lang, dir: "auto" }, w.text)),
+            ),
+          )
+        : null,
       a.status === "retracted" ? h("p", { class: "note bad" }, t("carrousel.retracted")) : null,
       !v.exact ? h("p", { class: "note" }, t("carrousel.noLang", { lang: t(`lang.${v.lang}`) })) : null,
       quoted ? h("p", { class: "note" }, t("carrousel.extract")) : null,
@@ -58,13 +104,20 @@ function article(a) {
             .map((p) => h("p", body, p)),
         ]),
       ),
+      studyDiagram(a),
+      a.evidence?.results?.some((r) => r.kind === "effect")
+        ? (() => {
+            const chart = effectChart(a.evidence.results);
+            return chart ? h("section", { style: { "margin-top": "36px" } }, h("h2", {}, t("diagram.effects")), chart) : null;
+          })()
+        : null,
       a.figures?.length
         ? h(
             "section",
             { style: { "margin-top": "36px" } },
             h("h2", {}, t("clinical.comparisons")),
             h("p", { class: "soft" }, t("visual.dataNote")),
-            a.figures.slice(0, 2).map(pairChart),
+            a.figures.slice(0, 3).map((f) => pairChart(f, a.evidence?.arms)),
           )
         : null,
       h(
@@ -112,10 +165,11 @@ function article(a) {
             "div",
             {},
             h("p", {}, verdictMark(a.verdict)),
+            h("p", { style: { "margin-top": "6px" } }, mark("", t("carrousel.abstractBadge"))),
             h(
               "p",
               { class: "soft small", style: { margin: "6px 0 12px" } },
-              `${a.generator?.startsWith("claude:") ? `${t("carrousel.writtenBy", { model: a.generator.slice(7) })}. ` : ""}${t("carrousel.abstractOnly")}`,
+              `${a.generator?.startsWith("claude:") ? `${t("carrousel.writtenBy", { model: a.generator.slice(7) })}. ` : a.generator?.startsWith("local:") ? `${t("carrousel.localBy", { model: a.generator.slice(6) })}. ` : ""}${t("carrousel.abstractOnly")}`,
             ),
             button(t("carrousel.proof"), () => app.go("evidence", { id: a.id })),
           )
@@ -135,9 +189,13 @@ export default {
   on: /^article\./,
   async render() {
     const { topic, q, id } = app.params;
-    const { articles, total } = await get("/api/articles", { topic, q, limit: 40 });
-    const current = id ? await get(`/api/articles/${id}`).catch(() => articles[0]) : articles[0];
-    const go = (x) => app.go("carrousel", { topic, q, id: x });
+    const { articles: published, review } = app.state.counts;
+    // Tant que rien n'est publié, la file à relire est ce qu'il y a de plus utile à montrer.
+    const status = app.params.status ?? (!id && !published && review ? "review" : "published");
+    const { articles, total } = await get("/api/articles", { topic, q, status, limit: 40 });
+    const first = id ?? articles[0]?.id;
+    const current = first ? await get(`/api/articles/${first}`).catch(() => articles[0]) : null;
+    const go = (x) => app.go("carrousel", { topic, q, status: app.params.status, id: x });
     const i = articles.findIndex((a) => a.id === current?.id);
     const present = new Set(articles.map((a) => a.topic?.id));
     const strip = h(
@@ -155,6 +213,15 @@ export default {
     requestAnimationFrame(() => strip.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" }));
     return [
       head(t("nav.carrousel"), t("carrousel.lede")),
+      tabs(
+        t("nav.carrousel"),
+        [
+          ["published", `${t("review.published")} (${num(published)})`],
+          ["review", `${t("review.tab")} (${num(review)})`],
+        ],
+        status,
+        (s) => app.go("carrousel", { topic, status: s }),
+      ),
       h(
         "div",
         { class: "row", style: { "margin-bottom": "18px" } },
@@ -164,7 +231,7 @@ export default {
             "aria-label": t("carrousel.filter"),
             "data-key": "topic",
             style: { width: "auto", "max-width": "280px" },
-            onchange: (e) => app.go("carrousel", { topic: e.target.value, q }),
+            onchange: (e) => app.go("carrousel", { topic: e.target.value, q, status: app.params.status }),
           },
           h("option", { value: "" }, t("carrousel.allTopics")),
           app.state.topics.map((x) => h("option", { value: x.id, selected: x.id === topic }, pick(x.label))),
@@ -177,7 +244,7 @@ export default {
           placeholder: t("carrousel.filter"),
           "aria-label": t("carrousel.filter"),
           style: { width: "260px" },
-          onchange: (e) => app.go("carrousel", { topic, q: e.target.value }),
+          onchange: (e) => app.go("carrousel", { topic, q: e.target.value, status: app.params.status }),
         }),
         h("span", { class: "soft" }, plural("carrousel.count", total, num(total))),
         h("span", { style: { "margin-inline-start": "auto" } }),
@@ -185,7 +252,9 @@ export default {
         button(t("common.next"), () => go(articles[i + 1].id), { disabled: i < 0 || i >= articles.length - 1, "data-key": "next" }),
       ),
       articles.length ? strip : null,
-      current ? article(current) : empty(present.size ? t("carrousel.empty") : t("genesis.firstrun")),
+      current
+        ? article(current)
+        : empty(status === "review" ? t("review.none") : present.size || published + review ? t("carrousel.empty") : t("genesis.firstrun")),
     ];
   },
   keys(e) {

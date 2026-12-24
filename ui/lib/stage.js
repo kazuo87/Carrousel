@@ -4,7 +4,7 @@
  */
 import { paintDust, paintOrganism } from "./organism.js";
 
-const FIELDS = {
+export const FIELDS = {
   genesis: ["#1d4a63", "#12304a", "#0a1626"],
   council: ["#3d3a70", "#25234a", "#131228"],
   discovery: ["#145551", "#0e3a3b", "#071f22"],
@@ -14,6 +14,18 @@ const FIELDS = {
   scriptoria: ["#fbfdfa", "#edf2ee", "#d5dfda"],
   visualis: ["#4b4522", "#332f17", "#1a180b"],
   mnemosyne: ["#2d3d70", "#1e2950", "#0f152b"],
+};
+/** Champ clair : le même filtre coloré, vu en pleine lumière. */
+export const FIELDS_LIGHT = {
+  genesis: ["#f4f9fb", "#e4eef3", "#cbdbe4"],
+  council: ["#f7f6fc", "#eae9f6", "#d5d3ea"],
+  discovery: ["#f2faf8", "#e0f0ed", "#c5dedb"],
+  molecularis: ["#fbf6fc", "#f0e6f4", "#dfcfe6"],
+  clinica: ["#f3faf6", "#e2f0e8", "#c8ded2"],
+  veritas: ["#fdf6f6", "#f5e6e8", "#e6cfd3"],
+  scriptoria: FIELDS.scriptoria,
+  visualis: ["#fbf9f0", "#f1ecd9", "#dfd8bd"],
+  mnemosyne: ["#f5f7fc", "#e5eaf6", "#ccd5ea"],
 };
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const SLEEP_MS = 20_000;
@@ -46,6 +58,19 @@ export class Stage {
       );
   }
 
+  palette(civ) {
+    const set = this.light ? FIELDS_LIGHT : FIELDS;
+    return set[civ] ?? set.genesis;
+  }
+
+  setLight(on) {
+    if (this.light === on) return;
+    this.light = on;
+    this.fieldTarget = this.palette(this.scene.civ).map(rgb);
+    this.active = performance.now();
+    this.wake();
+  }
+
   setReduced(on) {
     this.reduced = on || matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.wake();
@@ -71,7 +96,7 @@ export class Stage {
     if (this.scene.view === view && this.scene.civ === civ) return;
     this.scene = { view, civ };
     this.active = performance.now();
-    this.fieldTarget = (FIELDS[civ] ?? FIELDS.genesis).map(rgb);
+    this.fieldTarget = this.palette(civ).map(rgb);
     this.layout();
   }
 
@@ -208,7 +233,7 @@ export class Stage {
     fill.addColorStop(1, css[2]);
     g.fillStyle = fill;
     g.fillRect(0, 0, w, h);
-    if (this.dust && this.scene.civ !== "scriptoria") g.drawImage(this.dust, 0, 0);
+    if (this.dust && !this.light && this.scene.civ !== "scriptoria") g.drawImage(this.dust, 0, 0);
 
     for (const b of this.bodies.values()) {
       const t = b.target;
@@ -228,6 +253,17 @@ export class Stage {
       g.save();
       g.globalAlpha = b.a * (b.activity === "suspended" ? 0.28 : 1);
       g.translate(b.x, b.y - lift);
+      // En plein jour, chaque organisme garde son champ noir, comme vu dans l'oculaire.
+      if (this.light) {
+        const lens = g.createRadialGradient(0, 0, 0, 0, 0, b.r * 1.16);
+        lens.addColorStop(0, `oklch(0.3 0.05 ${b.identity.hue})`);
+        lens.addColorStop(0.86, `oklch(0.2 0.045 ${b.identity.hue})`);
+        lens.addColorStop(1, `oklch(0.2 0.045 ${b.identity.hue} / 0)`);
+        g.fillStyle = lens;
+        g.beginPath();
+        g.arc(0, 0, b.r * 1.16, 0, 7);
+        g.fill();
+      }
       g.rotate(b.angle);
       g.drawImage(this.sprite(b), -s / 2, -s / 2, s, s);
       g.restore();
@@ -243,7 +279,7 @@ export class Stage {
   links() {
     const { g } = this;
     g.lineWidth = 1;
-    g.strokeStyle = "rgb(214 232 240 / .14)";
+    g.strokeStyle = this.light ? "rgb(18 44 60 / .2)" : "rgb(214 232 240 / .14)";
     for (const a of this.bodies.values())
       for (const id of a.relations ?? []) {
         const b = this.bodies.get(id);
@@ -287,4 +323,3 @@ export class Stage {
     });
   }
 }
-export { FIELDS };

@@ -59,6 +59,6 @@ export function ago(iso) {
 }
 export const seconds = (s) => (s === null || s === undefined ? "—" : s < 90 ? `${num(s, s < 10 ? 1 : 0)} s` : `${num(s / 60, 1)} min`);
 export const bytes = (n) => {
-  const unit = n < 1048576 ? "kilobyte" : "megabyte";
-  return memo(unit, () => new Intl.NumberFormat(locale(), { style: "unit", unit, maximumFractionDigits: 1 })).format(n / (n < 1048576 ? 1024 : 1048576));
+  const [unit, size] = n < 1048576 ? ["kilobyte", 1024] : n < 1073741824 ? ["megabyte", 1048576] : ["gigabyte", 1073741824];
+  return memo(unit, () => new Intl.NumberFormat(locale(), { style: "unit", unit, maximumFractionDigits: unit === "megabyte" ? 0 : 1 })).format(n / size);
 };

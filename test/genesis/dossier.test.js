@@ -196,3 +196,40 @@ test("terminologie et portée : médiane, espèce, groupe ajouté, titre resté 
   assert.deepEqual(title("Étude préclinique d'un peptide cyclique chez la souris", "fr"), []);
   assert.ok(title("Preclinical study of a cyclic peptide in mice", "fr").includes("wrong-language"));
 });
+
+test("fautes réelles des petits modèles, relevées sur de vraies publications : toutes bloquées", async () => {
+  const { judge } = await import("../../src/genesis/local/writer.js");
+  const { latinize, namesDrug, studiedDrugs } = await import("../../src/genesis/science/names.js");
+  const quotes = [
+    "GLP-1 receptor agonists were associated with a lower risk of suicidal ideation than lisdexamfetamine (0.8% vs. 1.5%).",
+    "At 24 weeks, 47.4% of patients gained at least 15 letters of visual acuity versus 16.7% with sham treatment.",
+  ];
+  const d = {
+    source: { title: "GLP-1 receptor agonists versus lisdexamfetamine" },
+    study: { type: "observational" },
+    arms: [],
+    drugs: ["Lisdexamfetamine"],
+    assertions: quotes.map((quote, i) => ({ id: `A${i + 1}`, quote })),
+  };
+  const codes = (text, lang, master, ref = "A1") => judge({ text, lang, refs: [ref], slot: "results", dossier: d, master }).map((i) => i.code);
+  const master = "GLP-1 receptor agonists were linked to a lower risk of suicidal ideation than lisdexamfetamine (0.8% versus 1.5%).";
+  const fr = "Les agonistes du récepteur du GLP-1 étaient associés à un risque plus faible d'idées suicidaires que la lisdexamfétamine (0,8 % contre 1,5 %).";
+  const ar = "ارتبطت ناهضات مستقبل GLP-1 بخطر أقل للأفكار الانتحارية مقارنة بـ Lisdexamfetamine (0.8% مقابل 1.5%).";
+  assert.deepEqual(codes(fr, "fr", master), []);
+  assert.deepEqual(codes(ar, "ar", master), []);
+  assert.ok(codes(fr.replace("d'idées suicidaires", "de délires suicidaires"), "fr", master).includes("term-lost"), "idéation devenue délire");
+  assert.ok(codes(ar.replace("ناهضات", "مضادات"), "ar", master).includes("term-added"), "agoniste devenu antagoniste");
+  assert.ok(
+    codes("At 24 weeks, 47.4% of patients gained one or more letters versus 16.7% with sham treatment.", "en", null, "A2").includes("number-absent"),
+    "15 lettres devenues une",
+  );
+  // Un nom transcrit retrouve son écriture internationale ; un autre médicament n'est jamais « corrigé ».
+  assert.equal(latinize("العلاج بالسيلوسيبين وليزديكسامفيتامين", ["Psilocybin", "Lisdexamfetamine"]), "العلاج بـPsilocybin وLisdexamfetamine");
+  assert.equal(latinize("تحميل الدوميبتين", ["Donepezil"]), "تحميل الدوميبتين");
+  assert.equal(latinize("دواء ريتوكسيماب", ["Adalimumab"]), "دواء ريتوكسيماب");
+  assert.ok(namesDrug("Le triamcinolone acétonide", "Triamcinolone acetonide") && !namesDrug("La carboplatine", "Cisplatin"));
+  assert.deepEqual(studiedDrugs(["Drug carriers", "Donepezil", "Gels", "Memantine"], { title: "Memantine gels", abstract: "Donepezil drug carriers" }), [
+    "Memantine",
+    "Donepezil",
+  ]);
+});

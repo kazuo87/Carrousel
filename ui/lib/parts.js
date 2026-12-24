@@ -30,8 +30,15 @@ const STATE = {
 };
 export const stateMark = (s) => h("span", { class: `mark ${STATE[s] ?? ""}` }, t(`state.${s}`));
 export const mark = (kind, text) => h("span", { class: `mark ${kind}` }, text);
-const VERDICT = { verified: "ok", extract: "ok", published: "ok", reservations: "hold", blocked: "bad" };
+const VERDICT = { verified: "ok", extract: "ok", factsheet: "ok", published: "ok", reservations: "hold", blocked: "bad" };
 export const verdictMark = (v) => mark(VERDICT[v] ?? "", outcomeName(v));
+
+/** Où en est un article qui attend une décision. */
+export const gateMark = (gate) => mark({ ready: "ok", factsheet: "ok", blocked: "bad", injection: "bad" }[gate] ?? "hold", t(`gate.${gate ?? "blocked"}`));
+export const imageCaption = (image) =>
+  image.nature === "structure" && image.subject
+    ? t("visual.structureCover", { name: image.subject.name, cid: image.subject.cid })
+    : `${t("visual.conceptual")}. ${t("visual.conceptualNote")}`;
 
 /** Portrait d'une civilisation, peint une fois par taille. */
 const portraits = new Map();
@@ -457,17 +464,85 @@ export function molecule({ atoms, bonds }, { className = "" } = {}) {
 }
 
 /** Deux valeurs de même unité, avec la phrase d'origine. */
-export function pairChart({ values, unit, quote }) {
+const armLabel = (arm) => (!arm ? null : arm.biosimilar ? t("arm.biosimilar") : arm.control ? t(`arm.${arm.control}`) : arm.names.join(" + "));
+
+/** Schéma de l'étude : population, répartition, groupes, critère. Chaque case vient d'un champ lu dans le résumé. */
+export function studyDiagram(a) {
+  const e = a.evidence;
+  const arms = (e?.arms ?? []).filter((x) => armLabel(x));
+  if (!e || arms.length < 2) return null;
+  const animal = a.study?.class === "preclinical";
+  const box = (title, ...body) => h("div", { class: "node" }, h("span", { class: "soft small" }, title), body);
+  return h(
+    "section",
+    { class: "diagram", style: { "margin-top": "36px" } },
+    h("h2", {}, t("diagram.title")),
+    h("p", { class: "soft" }, t("diagram.note")),
+    h(
+      "div",
+      { class: "flow" },
+      box(
+        t(animal ? "diagram.animal" : "diagram.population"),
+        e.population?.n ? h("b", {}, num(e.population.n)) : null,
+        e.population?.text ? h("p", { class: "small", lang: "en", dir: "ltr" }, e.population.text) : null,
+      ),
+      h("div", { class: "arrow", "aria-hidden": "true" }, h("span", { class: "small" }, t(e.randomized ? "diagram.random" : "diagram.compared"))),
+      h(
+        "div",
+        { class: "arms" },
+        arms.map((x, i) => h("div", { class: `node arm s${i + 1}` }, h("b", { dir: "auto" }, armLabel(x)))),
+      ),
+    ),
+    facts([
+      [t("diagram.endpoint"), e.endpoint && h("span", { lang: "en", dir: "ltr" }, e.endpoint)],
+      [t("diagram.duration"), e.duration && plural(`unit.${e.duration.unit}`, e.duration.value, num(e.duration.value))],
+      [t("carrousel.funding"), e.funding?.length ? h("span", { lang: "en" }, e.funding.slice(0, 3).join(" ; ")) : t("carrousel.unknown")],
+    ]),
+  );
+}
+
+/** Rapports et intervalles de confiance sur échelle logarithmique, avec la ligne « aucune différence ». */
+export function effectChart(effects) {
+  const rows = effects.filter((x) => x.kind === "effect" && ["HR", "OR", "RR", "IRR"].includes(x.measure) && x.value > 0 && x.ci?.low > 0).slice(0, 4);
+  if (!rows.length) return null;
+  const [lo, hi] = [Math.min(0.5, ...rows.map((r) => r.ci.low)) * 0.85, Math.max(2, ...rows.map((r) => r.ci.high)) * 1.15];
+  const at = (v) => `${((Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))) * 100}%`;
+  const val = (r) => `${num(r.value, 3)} [${num(r.ci.low, 3)} ; ${num(r.ci.high, 3)}]`;
+  return h(
+    "div",
+    { class: "effects", dir: "ltr" },
+    rows.map((r) =>
+      h(
+        "div",
+        { class: "effect" },
+        h("b", {}, r.measure),
+        h(
+          "div",
+          { class: "axis", role: "img", "aria-label": `${r.measure} ${val(r)}` },
+          h("i", { class: "one", style: { left: at(1) } }),
+          h("i", { class: "ci", style: { left: at(r.ci.low), width: `calc(${at(r.ci.high)} - ${at(r.ci.low)})` } }),
+          h("i", { class: "point", style: { left: at(r.value) } }),
+        ),
+        h("span", {}, val(r)),
+      ),
+    ),
+    h("p", { class: "soft small", dir: "auto" }, `${t("diagram.ci", { n: num(rows[0].ci.level) })}. ${t("diagram.noEffect")}.`),
+  );
+}
+
+export function pairChart({ values, unit, quote, groups, measure }, arms = []) {
+  const name = (v) => armLabel(arms.find((x) => x.id === groups?.find((g) => g.value === v)?.group));
   const max = Math.max(...values.map(Math.abs)) || 1;
   return h(
     "div",
     { class: "pair" },
+    measure ? h("p", { class: "small", lang: "en", dir: "ltr", style: { "margin-bottom": "8px", "font-weight": 600 } }, measure) : null,
     values.map((v) =>
       h(
         "div",
         { class: "v" },
         h("i", { style: { width: `${(Math.abs(v) / max) * 100}%` }, "aria-hidden": "true" }),
-        h("span", {}, h("bdi", {}, `${num(v, 2)} ${unit}`)),
+        h("span", {}, h("bdi", {}, `${num(v, 2)} ${unit}`), name(v) ? h("span", { class: "soft" }, ` ${name(v)}`) : null),
       ),
     ),
     h("blockquote", { lang: "en" }, quote),

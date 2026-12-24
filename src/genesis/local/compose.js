@@ -1,4 +1,5 @@
 /** Enchaînement de la rédaction locale, indépendant du moteur de missions : le banc d'essai exécute le même code. */
+import { latinize, namesDrug } from "../science/names.js";
 import { wordsToDigits } from "../science/numbers.js";
 import { assembleContent, complete, dedupe, failing, flatten, judge, masterRequest, repairRequest, translationRequest } from "./writer.js";
 
@@ -44,12 +45,18 @@ export async function translateRows(rows, lang, dossier, generate, options = {})
     ...options,
     task: `translate-${lang}`,
   });
-  const out = rows.map((s, i) => ({
-    ...s,
-    [lang]: String(list(r)[i] ?? "")
+  const clean = (text, master) => {
+    const t = String(text ?? "")
       .replace(/\s+/g, " ")
-      .trim(),
-  }));
+      .trim();
+    return lang === "ar"
+      ? latinize(
+          t,
+          dossier.drugs.filter((d) => namesDrug(master, d)),
+        )
+      : t;
+  };
+  const out = rows.map((s, i) => ({ ...s, [lang]: clean(list(r)[i], s.en) }));
   const bad = out.map((s) => ({ s, issues: check(s) })).filter((x) => x.issues.length);
   if (bad.length) {
     bad.forEach(({ s, issues }) => log.push({ lang, slot: s.slot, stage: "first", text: s[lang], issues }));
@@ -63,9 +70,7 @@ export async function translateRows(rows, lang, dossier, generate, options = {})
       task: `repair-${lang}`,
     });
     bad.forEach(({ s }, i) => {
-      const t = String(list(fixed)[i] ?? "")
-        .replace(/\s+/g, " ")
-        .trim();
+      const t = clean(list(fixed)[i], s.en);
       if (t) s[lang] = t;
     });
   }

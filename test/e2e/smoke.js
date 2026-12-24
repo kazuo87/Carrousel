@@ -14,7 +14,7 @@ const dataDir = path.join(out, "données é عربي"); // espaces, accents et a
 fs.rmSync(dataDir, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 const mock = await startMockSources();
-const env = { ...mock.env, GENESIS_ENV_INTERVAL_MINUTES: "0.05", GENESIS_UI: "classic" };
+const env = { ...mock.env, GENESIS_ENV_INTERVAL_MINUTES: "0.05", GENESIS_ENV_AUTO_PUBLISH: "true", GENESIS_UI: "classic" };
 const report = { exe: process.env.GENESIS_EXE ?? "développement", cleanPath, steps: [] };
 const step = (name, detail) => {
   report.steps.push({ name, detail });

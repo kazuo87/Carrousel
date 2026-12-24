@@ -10,7 +10,7 @@ import { checkSentence } from "../science/context.js";
 import { COPY_LIMIT, copied } from "../science/originality.js";
 import { checkTerms, termsFor } from "../science/glossary.js";
 import { extractNumbers, spelledNumber, wordsToDigits } from "../science/numbers.js";
-import { drugKey } from "../science/entities.js";
+import { namesDrug } from "../science/names.js";
 import { limitationNotes, studyLine } from "../science/factsheet.js";
 
 export const PROMPT_VERSION = 2;
@@ -187,13 +187,7 @@ export function judge({ text, lang, refs, slot, dossier, master = null }) {
     const b = values(text, lang);
     const lost = [...a].filter((v) => !b.has(v));
     if (lost.length) issues.push({ severity: "critical", code: "number-lost", value: lost.join(", ") });
-    const keys = new Set((text.match(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9-]{3,}/g) ?? []).map(drugKey));
-    for (const d of dossier.drugs)
-      if (
-        new RegExp(`\\b${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i").test(master) &&
-        ![...keys].some((k) => k === drugKey(d) || k.startsWith(drugKey(d)))
-      )
-        issues.push({ severity: "critical", code: "drug-missing", value: d });
+    for (const d of dossier.drugs) if (namesDrug(master, d) && !namesDrug(text, d)) issues.push({ severity: "critical", code: "drug-missing", value: d });
   }
   return issues;
 }

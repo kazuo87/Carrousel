@@ -132,8 +132,7 @@ export function number(n, lang) {
   const [int, dec] = String(n).split(".");
   const sign = int.startsWith("-") ? "−" : "";
   const digits = int.replace("-", "");
-  const grouped =
-    digits.length > 4 || (digits.length === 4 && lang !== "fr") ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, lang === "fr" ? "\u202f" : ",") : digits;
+  const grouped = digits.length >= 4 ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, lang === "fr" ? "\u202f" : ",") : digits;
   return `${sign}${grouped}${dec ? `${lang === "fr" ? "," : "."}${dec}` : ""}`;
 }
 const UNIT = {

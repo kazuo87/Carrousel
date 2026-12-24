@@ -3,7 +3,7 @@ import { get, send } from "../lib/api.js";
 import { t, pick } from "../lib/i18n.js";
 import { num, usd, dateTime } from "../lib/format.js";
 import { app } from "../lib/app.js";
-import { civName, head, mark, outcomeName, portrait, topicName, version } from "../lib/parts.js";
+import { civName, gateMark, head, mark, outcomeName, portrait, topicName, version } from "../lib/parts.js";
 import { decisionRow } from "./memory.js";
 
 const act = async (method, path, body) => {
@@ -109,8 +109,8 @@ export default {
   on: /^(article\.|civilization\.|council\.|mission\.(completed|paused|failed))/,
   async render() {
     const s = app.state;
-    const [{ articles: review }, { decisions }] = await Promise.all([
-      get("/api/articles", { status: "review" }),
+    const [{ articles: review, total: waiting }, { decisions }] = await Promise.all([
+      get("/api/articles", { status: "review", limit: 6 }),
       get("/api/decisions", { civilization: "council", limit: 8 }),
     ]);
     const cap = s.settings.maxPerTopicPerDay;
@@ -133,6 +133,7 @@ export default {
                     { style: { padding: "14px 0" } },
                     h("h3", { lang: version(a).lang }, version(a).title),
                     h("p", { class: "soft small" }, `${topicName(a.topic.id)}, ${dateTime(a.createdAt)}`),
+                    a.gate ? h("p", { class: "small", style: { "margin-top": "4px" } }, gateMark(a.gate)) : null,
                     h(
                       "ul",
                       { class: "small", style: { margin: "6px 0 10px" } },
@@ -144,6 +145,7 @@ export default {
                     h(
                       "div",
                       { class: "row" },
+                      button(t("radar.open"), () => app.go("carrousel", { id: a.id, status: "review" })),
                       button(t("carrousel.proof"), () => app.go("evidence", { id: a.id })),
                       button(t("council.publish"), () => act("POST", `/api/articles/${a.id}/decision`, { action: "publish" })),
                       button(t("council.withdraw"), () => act("POST", `/api/articles/${a.id}/decision`, { action: "withdraw" }), { class: "quiet" }),
@@ -152,6 +154,13 @@ export default {
                 ),
               )
             : empty(t("council.reviewNone")),
+          waiting > review.length
+            ? h(
+                "div",
+                { style: { "margin-top": "14px" } },
+                button(t("review.more", { n: num(waiting) }), () => app.go("carrousel", { status: "review" })),
+              )
+            : null,
         ),
         h(
           "section",

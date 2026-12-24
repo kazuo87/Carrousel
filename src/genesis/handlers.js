@@ -691,7 +691,7 @@ export const MISSION_TYPES = [
         issues,
         stats: { ...verification.stats, ...(semantic ? { semantic: { checked: semantic.checked, mean: semantic.mean, weak: semantic.weak.length } } : {}) },
         dossier,
-        draft: ctx.resultOf(ctx.inputs.draft),
+        weak: semantic?.weak ?? [],
       });
       return { articleId: `pmid-${pmid}`, status, verdict, gate, issues: issues.length };
     },
@@ -909,7 +909,7 @@ function claimsOf(draft, dossier) {
   }));
 }
 
-function assemble(ctx, { verdict, issues, stats, dossier = null }) {
+function assemble(ctx, { verdict, issues, stats, dossier = null, weak = [] }) {
   const { topicId, pmid } = ctx.inputs;
   const record = ctx.record();
   const topic = ctx.topic();
@@ -942,10 +942,14 @@ function assemble(ctx, { verdict, issues, stats, dossier = null }) {
     },
     canonical: draft.mode === "ai" ? canonical : null,
     mode: draft.mode,
+    ...(weak.length ? { weak: weak.slice(0, 6).map(({ lang, text }) => ({ lang, text })) } : {}),
     ...(dossier
       ? {
           evidence: {
             phase: dossier.study.phase,
+            randomized: dossier.study.randomized,
+            arms: dossier.arms,
+            duration: dossier.duration,
             population: dossier.population,
             endpoint: dossier.endpoint,
             results: dossier.results,

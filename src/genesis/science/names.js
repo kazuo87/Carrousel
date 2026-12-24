@@ -1,0 +1,119 @@
+/** Noms de médicaments : lesquels sont vraiment étudiés, et sont-ils bien nommés dans chaque langue. */
+import { drugKey } from "./entities.js";
+
+/** Rubriques d'indexation et excipients : ce ne sont pas des médicaments étudiés. */
+const CATEGORY =
+  /\b(?:agents?|preparations?|carriers?|vaccines?|polymers?|copolymers?|gels?|oils?|acids?|lipids?|phospholipids?|stimulants?|inhibitors?|antagonists?|agonists?|peptides|proteins?|antibodies|oligonucleotides?|nanoparticles?|drugs?|products?|extracts?|excipients?|solutions?|liposomes?|micelles?|antibiotics?|antivirals?|biologics?|biosimilars?|hormones?|steroids?|contrast media|placebos?|cytokines?|nucleotides?|analogs?|combinations?)\b|,/i;
+
+/** Garde les noms écrits dans le titre ou le résumé, du plus au moins central. */
+export function studiedDrugs(labels, { title, abstract }) {
+  const has = (text, label) => text.toLowerCase().includes(label.toLowerCase());
+  const real = labels.filter((l) => !CATEGORY.test(l) && has(`${title} ${abstract}`, l));
+  return [...real.filter((l) => has(title, l)), ...real.filter((l) => !has(title, l))];
+}
+
+const fold = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+/** Le nom est-il présent, dans l'orthographe de la langue ? « Insulin degludec » vaut « insuline dégludec ». */
+export function namesDrug(text, drug) {
+  const keys = (fold(text).match(/[A-Za-z][A-Za-z0-9-]{2,}/g) ?? []).map(drugKey);
+  const parts = fold(drug)
+    .split(/[\s/]+/)
+    .filter((w) => w.length > 3);
+  return (parts.length ? parts : [drug]).every((w) => {
+    const k = drugKey(w);
+    return keys.some((x) => x === k || (k.length >= 5 && (x.startsWith(k) || (k.startsWith(x) && x.length >= k.length - 1))));
+  });
+}
+
+/* Charpente consonantique : les deux écritures sont ramenées aux mêmes familles de sons. */
+const LATIN = [
+  [/ph/g, "f"],
+  [/th/g, "t"],
+  [/ch|sh/g, "s"],
+  [/x/g, "ks"],
+  [/[bp]/g, "1"],
+  [/[fv]/g, "2"],
+  [/[kqcgjsz]/g, "3"],
+  [/[dt]/g, "4"],
+  [/l/g, "5"],
+  [/m/g, "6"],
+  [/n/g, "7"],
+  [/r/g, "8"],
+];
+const ARABIC = {
+  ب: 1,
+  پ: 1,
+  ف: 2,
+  ڤ: 2,
+  ك: 3,
+  ق: 3,
+  غ: 3,
+  ج: 3,
+  گ: 3,
+  س: 3,
+  ص: 3,
+  ز: 3,
+  ش: 3,
+  خ: 3,
+  ظ: 3,
+  ت: 4,
+  ط: 4,
+  د: 4,
+  ض: 4,
+  ذ: 4,
+  ث: 4,
+  ل: 5,
+  م: 6,
+  ن: 7,
+  ر: 8,
+};
+const squeeze = (s) => s.replace(/(\d)\1+/g, "$1");
+const latin = (w) => squeeze(LATIN.reduce((s, [re, to]) => s.replace(re, to), fold(w).toLowerCase()).replace(/[^\d]/g, ""));
+const arabic = (w) => squeeze([...w].map((c) => ARABIC[c] ?? "").join(""));
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+
+/**
+ * Rend à un médicament transcrit en arabe son nom international. Une transcription qui ne correspond pas au nom
+ * attendu reste telle quelle : elle sera refusée au contrôle, car c'est peut-être un autre médicament.
+ */
+export function latinize(text, drugs) {
+  let out = text;
+  for (const drug of drugs) {
+    const words = drug.split(/\s+/);
+    if (words.length > 1 || namesDrug(out, drug)) continue;
+    // P ou K initial muet : « psilocybin » se transcrit sans son P.
+    const want = latin(/^(?:ps|pt|kn|gn)/i.test(drug) ? drug.slice(1) : drug);
+    if (want.length < 3) continue;
+    const margin = want.length >= 6 ? 1 : 0;
+    out = out.replace(/(?<![\p{L}])[\u0621-\u064a\u067e\u06a4\u06af]{4,}(?![\p{L}])/gu, (word) => {
+      // Conjonction, préposition et article peuvent être soudés au nom : on retient la lecture la plus proche.
+      const readings = [
+        ["", "", word],
+        ...[
+          /^()()ال(.{4,})$/u,
+          /^([وف])()(.{4,})$/u,
+          /^([وف])()ال(.{4,})$/u,
+          /^()([بلك])(.{4,})$/u,
+          /^()([بك])ال(.{4,})$/u,
+          /^()(ل)ل(.{4,})$/u,
+          /^([وف])([بلك])(.{4,})$/u,
+        ]
+          .map((re) => word.match(re)?.slice(1))
+          .filter(Boolean),
+      ];
+      const best = readings
+        .map(([and, prep, stem]) => ({ and, prep, d: distance(arabic(stem), want) }))
+        .sort((a, b) => a.d - b.d || (b.and === "و") - (a.and === "و"))[0];
+      return best.d > margin ? word : `${best.and}${best.prep ? `${best.prep}ـ` : ""}${drug}`;
+    });
+  }
+  return out;
+}

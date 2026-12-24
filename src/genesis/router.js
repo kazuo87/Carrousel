@@ -13,6 +13,8 @@ const ok = (body) => ({ status: 200, body });
 const bad = (error, extra = {}) => ({ status: 400, body: { error, ...extra } });
 const missing = { status: 404, body: { error: "introuvable" } };
 const outcome = (r) => (r.ok ? ok(r) : { status: r.error === "introuvable" || r.errors?.[0] === "introuvable" ? 404 : 409, body: r });
+/** Le plus grand modèle validé par le banc d'essai que l'ordinateur peut porter sans gêner le reste. */
+const recommend = (r) => (!r || r.tier === "medium" || r.tier === "large" ? "gemma-4-e4b" : r.tier === "small" ? "gemma-4-e2b" : null);
 const int = (v, fallback, min, max) => {
   const n = Number(v);
   return v !== null && v !== "" && Number.isInteger(n) ? Math.min(max, Math.max(min, n)) : fallback;
@@ -33,6 +35,7 @@ export function createGenesisRouter(g) {
     runtime: { ...(({ name, tag, licence, home }) => ({ name, tag, licence, home }))(RUNTIME), present: Boolean(g.install.executable) },
     models: g.install.list(),
     freeMb: g.install.freeMb(),
+    recommended: recommend(g.kv("resources")),
     last: g.lastInstall ?? null,
   });
 
@@ -47,6 +50,7 @@ export function createGenesisRouter(g) {
         missions: g.engine.counts(),
         quota: g.archive.quota(),
         treasury: (({ limits, spent, remaining, day }) => ({ limits, spent, remaining, day }))(g.treasury.summary(1)),
+        resources: g.kv("resources") ?? null,
         policy: g.governor.strict ? "ZERO_API_STRICT" : "CAPPED_CLOUD",
         local: { ...g.local.status(), enabled: g.settings.get("localEnabled"), installing: g.install.job?.id ?? null },
         ai: { status: g.ai.status(), provider: g.ai.provider.id, model: g.settings.get("modelWriting") },
@@ -91,7 +95,7 @@ export function createGenesisRouter(g) {
 
     "GET /api/articles": (q) => {
       const status = q.get("status") || "published";
-      if (!["published", "review", "withdrawn", "retracted", "all"].includes(status)) return bad("status");
+      if (!["published", "review", "withdrawn", "retracted", "visible", "all"].includes(status)) return bad("status");
       return ok(
         g.archive.articles({
           topic: q.get("topic") || undefined,

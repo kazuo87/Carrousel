@@ -328,10 +328,20 @@ export class Archive {
     return {
       ...body,
       status: row.status,
+      gate: row.gate ?? null,
       verdict: row.verdict,
       origin: row.origin,
       score: row.score,
-      image: image ? { url: image.url, alt: image.alt, alts: image.alts ?? null, provider: image.provider, nature: image.nature ?? "conceptual" } : null,
+      image: image
+        ? {
+            url: image.url,
+            alt: image.alt,
+            alts: image.alts ?? null,
+            provider: image.provider,
+            nature: image.nature ?? "conceptual",
+            subject: image.subject ?? null,
+          }
+        : null,
     };
   }
 
@@ -368,7 +378,8 @@ export class Archive {
   articles({ topic, status = "published", q, limit = 30, offset = 0 } = {}) {
     const where = [];
     const params = [];
-    if (status !== "all") {
+    if (status === "visible") where.push("a.status IN ('published','review')");
+    else if (status !== "all") {
       where.push("a.status = ?");
       params.push(status);
     }

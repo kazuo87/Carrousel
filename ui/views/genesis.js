@@ -38,7 +38,7 @@ export default {
   on: /^(article\.|mission\.(completed|failed|paused)|council\.|civilization\.|treasury\.spent|settings)/,
   async render() {
     const s = app.state;
-    const { articles } = await get("/api/articles", { limit: 1 });
+    const { articles } = await get("/api/articles", { status: "visible", limit: 1 });
     const labels = s.civilizations.map((c) =>
       h(
         "a",
@@ -73,11 +73,13 @@ export default {
           h(
             "div",
             { class: "figs" },
-            figure(num(s.quota.publishedToday), [
-              plural("genesis.articles", s.quota.publishedToday),
-              " ",
-              s.quota.maxToday ? t("genesis.of", { max: num(s.quota.maxToday) }) : "",
-            ]),
+            s.settings.autoPublish || !s.counts.review
+              ? figure(num(s.quota.publishedToday), [
+                  plural("genesis.articles", s.quota.publishedToday),
+                  " ",
+                  s.quota.maxToday ? t("genesis.of", { max: num(s.quota.maxToday) }) : "",
+                ])
+              : figure(num(s.counts.review), h("a", { href: "#/carrousel?status=review" }, plural("genesis.review", s.counts.review))),
             figure(num(s.counts.publications), plural("genesis.read", s.counts.publications)),
             figure(num(s.counts.relations), plural("genesis.links", s.counts.relations)),
             figure(usd(s.treasury.spent.today), t("genesis.spent")),
@@ -88,6 +90,10 @@ export default {
             latest
               ? h("p", {}, h("span", { class: "soft small" }, t("genesis.latest")), h("a", { href: `#/carrousel?id=${latest.id}` }, version(latest).title))
               : h("p", {}, t("genesis.firstrun")),
+            // Première ouverture : la seule action qui change la qualité des articles.
+            s.policy === "ZERO_API_STRICT" && !s.local.ready && !s.local.installing
+              ? h("p", { style: { "margin-top": "8px" } }, h("a", { href: "#/settings" }, t("genesis.installModel")))
+              : null,
             h(
               "p",
               { class: "soft small", style: { "margin-top": "8px" } },

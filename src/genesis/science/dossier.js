@@ -2,13 +2,14 @@
  * Dossier de preuves : tout ce qu'un article a le droit de dire, extrait par règles, chaque élément avec sa phrase
  * exacte. Un champ que le résumé ne donne pas vaut null et figure dans `unknown` : rien n'est complété.
  */
+import { studiedDrugs } from "./names.js";
 import { createHash } from "node:crypto";
 import { splitSentences } from "../../generate/extractive.js";
 import { extractEntities } from "./entities.js";
 import { classifyStudy, findComparisons, retractionStatus, sampleSize } from "./study.js";
 import { valueGroups } from "./context.js";
 
-export const DOSSIER_VERSION = 1;
+export const DOSSIER_VERSION = 2;
 
 /** Un texte externe est une donnée. Une phrase qui s'adresse à un modèle est retirée et le dossier est signalé. */
 const INJECTION =
@@ -70,7 +71,7 @@ export function buildDossier(record) {
       .filter((e) => types.includes(e.type))
       .sort((a, b) => (b.attributes.occurrences ?? 1) - (a.attributes.occurrences ?? 1))
       .map((e) => e.label);
-  const drugs = names(["drug", "peptide"]);
+  const drugs = studiedDrugs(names(["drug", "peptide"]), record);
   const abstract = all
     .filter((s) => !suspicious(s.text))
     .map((s) => s.text)

@@ -103,6 +103,7 @@ app.refresh = async () => {
   clearTimeout(timer);
   timer = null;
   await app.reload().catch(() => {});
+  if (!app.state) return; // page quittée avant la première réponse du moteur
   if (!document.hidden) await render({ enter: false });
 };
 const later = (ms) => {
@@ -113,10 +114,19 @@ app.reload = async () => {
   app.state = await get("/api/genesis/state");
   setZone(app.state.settings.timeZone);
   document.body.classList.toggle("still", app.state.settings.reducedMotion);
+  setTheme(app.state.settings.appearance);
   app.stage.setReduced(app.state.settings.reducedMotion);
   app.stage.setCivilizations(app.state.civilizations);
   drawRail();
 };
+
+const daylight = matchMedia("(prefers-color-scheme: light)");
+function setTheme(choice) {
+  const light = choice === "light" || (choice === "system" && daylight.matches);
+  document.body.classList.toggle("light", light);
+  app.stage.setLight(light);
+}
+daylight.addEventListener("change", () => app.state && setTheme(app.state.settings.appearance));
 
 app.setLanguage = async (l) => {
   await send("PATCH", "/api/settings", { interfaceLanguage: l });

@@ -95,11 +95,17 @@ try {
   do {
     await sleep(1000);
     state = await api(app, "/api/genesis/state");
-  } while (state.counts.articles < wanted && Date.now() < limit);
-  assert.ok(state.counts.articles >= 1, `aucun article : ${JSON.stringify(state.missions)}`);
+  } while (state.counts.review < wanted && Date.now() < limit);
+  assert.ok(state.counts.review >= 1, `aucun article : ${JSON.stringify(state.missions)}`);
+  // Réglages d'origine : politique stricte, aucun modèle installé, rien de publié sans accord.
+  assert.equal(state.policy, "ZERO_API_STRICT");
+  assert.equal(state.counts.articles, 0, "aucune publication automatique");
   for (const id of ["council", "discovery", "molecularis", "clinica", "veritas", "scriptoria", "visualis", "mnemosyne"])
     assert.ok(state.civilizations.find((c) => c.id === id).stats.completed > 0, `${id} n'a rien accompli`);
-  report.articles = (await api(app, "/api/articles?limit=20")).articles.map((a) => ({
+  report.articles = (await api(app, "/api/articles?limit=20&status=all")).articles.map((a) => ({
+    mode: a.mode,
+    gate: a.gate,
+    image: a.image?.nature,
     id: a.id,
     title: a.source.title,
     journal: a.source.journal,
@@ -109,7 +115,7 @@ try {
   }));
   step(
     live ? "recherche PubMed réelle" : "cycle complet",
-    `${state.counts.articles} article(s), ${state.counts.publications} publications lues, ${state.counts.relations} relations, huit civilisations actives`,
+    `${state.counts.review} article(s) à relire, ${state.counts.publications} publications lues, ${state.counts.relations} relations, huit civilisations actives`,
   );
   const health = await api(app, "/api/health");
   report.sources = health.sources.map(({ label, ok, failed, avgMs, lastError }) => ({ label, ok, failed, avgMs, lastError }));
@@ -174,13 +180,44 @@ try {
   step("isolation", "ni Node, ni réseau, ni script injecté depuis l'interface");
   app.errors.splice(0); // les refus ci-dessus sont signalés par la console, c'est attendu
 
+  // GENESIS ZERO sur l'exécutable distribué : 0 $ confirmé, sorties réseau comptées, moteur d'IA présent, décision humaine.
+  const economy = await api(app, "/api/economy");
+  assert.equal(economy.total.apiUsd, 0);
+  assert.equal(economy.governor.paidCalls, 0);
+  assert.ok(
+    economy.governor.egress.every((x) => ["source", "local"].includes(x.purpose)),
+    "sortie inattendue",
+  );
+  const local = await api(app, "/api/local");
+  if (process.env.GENESIS_EXE) assert.equal(local.runtime.present, true, "moteur d'IA local livré avec l'application");
+  report.economy = { total: economy.total, governor: economy.governor, funnel: economy.funnel, resources: economy.resources, runtime: local.runtime };
+  await go(app, "carrousel?status=review");
+  await app.page.click('[data-key="publish"]');
+  await sleep(900);
+  assert.equal((await api(app, "/api/genesis/state")).counts.articles, 1, "article publié à la main");
+  step(
+    "politique zéro dépense",
+    `0 $ confirmé, ${economy.governor.egress.length} destinations, moteur local ${local.runtime.present ? "présent" : "absent"}, un article publié à la main`,
+  );
+
   const bad = await app.page.evaluate(() => window.genesis.desktop.setSecret("anthropic", "pas une clé"));
   assert.equal(bad.ok, false);
   const put = await app.page.evaluate((k) => window.genesis.desktop.setSecret("anthropic", k), FAKE_KEY);
   report.vault = put;
   if (put.ok) {
     assert.equal(JSON.stringify(await app.page.evaluate(() => window.genesis.desktop.status())).includes("EssaiCle"), false);
-    // Une clé bien formée mais invalide : Anthropic la refuse, rien n'est dépensé, le moteur attend.
+    // En politique stricte, la clé reste au coffre : le moteur ne la reçoit pas et aucun hôte payant n'est contacté.
+    await app.page.evaluate(() => window.genesis.request("POST", "/api/run"));
+    await sleep(3000);
+    assert.equal((await api(app, "/api/health")).ai.status, "zero-policy");
+    assert.equal(
+      (await api(app, "/api/economy")).governor.egress.some((x) => x.purpose === "paid"),
+      false,
+    );
+    step("clé payante en politique stricte", "gardée au coffre, aucun appel sortant");
+    // L'utilisateur quitte la politique stricte. Une clé bien formée mais invalide : Anthropic la refuse, rien n'est dépensé.
+    await app.page.evaluate(() => window.genesis.request("PATCH", "/api/settings", { costPolicy: "CAPPED_CLOUD" }));
+    await sleep(500);
     await app.page.evaluate(() => window.genesis.request("POST", "/api/run"));
     let ai;
     const end = Date.now() + 40_000;
@@ -197,6 +234,7 @@ try {
     await go(app, "health");
     await app.page.screenshot({ path: path.join(out, "cle-refusee.png") });
     assert.ok((await app.page.evaluate(() => window.genesis.desktop.setSecret("anthropic", ""))).ok);
+    await app.page.evaluate(() => window.genesis.request("PATCH", "/api/settings", { costPolicy: "ZERO_API_STRICT" }));
   } else step("coffre", `chiffrement du système indisponible sur cette machine : la clé n'est pas enregistrée (${put.error})`);
 
   // Fluidité et consommation.

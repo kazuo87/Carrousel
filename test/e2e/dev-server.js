@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createGenesisRouter } from "../../src/genesis/router.js";
 import { FakeProvider, fakeNetwork, manyRecords, openWorld } from "../genesis/world.js";
+import { FakeLocal } from "../genesis/fake-local.js";
 
 const UI = path.resolve(import.meta.dirname, "../../ui");
 const MIME = {
@@ -19,15 +20,18 @@ const MIME = {
 };
 const SHIM = `const subs=[];new EventSource("/__events").onmessage=(e)=>subs.forEach((f)=>f(JSON.parse(e.data)));
 window.genesis={request:async(method,path,body)=>{const r=await fetch("/__request",{method:"POST",body:JSON.stringify({method,path,body})});return r.json()},onEvent:(f)=>subs.push(f),onEngineState:()=>{},
-desktop:{status:async()=>({version:"2.0.0",electron:"—",chrome:"—",node:"—",platform:"essai",packaged:false,storageMode:"essai",engine:"running",preferences:{runInBackground:false,launchAtLogin:false},vault:{encryption:true,secrets:{anthropic:"absent",openai:"absent",ncbi:"absent"}}}),setSecret:async()=>({ok:true}),setPreference:async()=>({ok:true}),openDataFolder:async()=>({ok:true}),importFolder:async()=>({ok:false,error:"cancelled"}),backup:async()=>({ok:false,error:"cancelled"})}};`;
+desktop:{status:async()=>({version:"2.0.0",electron:"—",chrome:"—",node:"—",platform:"essai",packaged:false,storageMode:"essai",engine:"running",preferences:{runInBackground:false,launchAtLogin:false},vault:{encryption:true,secrets:{anthropic:"absent",openai:"absent",ncbi:"absent"}}}),setSecret:async()=>({ok:true}),setPreference:async()=>({ok:true}),openDataFolder:async()=>({ok:true}),importFolder:async()=>({ok:false,error:"cancelled"}),backup:async()=>({ok:false,error:"cancelled"}),exportLedger:async()=>({ok:true,operations:3}),adoptModel:async()=>({ok:false,error:"cancelled"})}};`;
 
-export async function startDevServer({ cycles = 14, ai = true, port = 0, review = true, minutes = 17 } = {}) {
+export async function startDevServer({ cycles = 14, ai = true, port = 0, review = true, minutes = 17, zero = false, coverWidth = 320 } = {}) {
   const start = Date.now() - cycles * minutes * 60_000;
   const provider = new FakeProvider(null);
   const world = await openWorld({
     at: new Date(start).toISOString(),
     secrets: ai ? { anthropic: "essai" } : {},
     provider,
+    coverWidth,
+    // GENESIS ZERO : politique stricte et modèle local simulé, pour voir la file de relecture et le tableau économique.
+    ...(zero ? { local: new FakeLocal({ embeddings: "ok" }), settings: { costPolicy: "ZERO_API_STRICT", autoPublish: false } } : {}),
     network: fakeNetwork({ records: manyRecords(12, { today: new Date() }) }),
   });
   for (let i = 0; i < cycles; i++) {
@@ -101,4 +105,6 @@ export async function startDevServer({ cycles = 14, ai = true, port = 0, review 
 }
 
 if (process.argv[1] === import.meta.filename)
-  startDevServer({ port: 8790, cycles: Number(process.argv[2]) || 14, ai: process.argv.includes("--ia") }).then((s) => console.log(s.url));
+  startDevServer({ port: 8790, cycles: Number(process.argv[2]) || 14, ai: process.argv.includes("--ia"), zero: process.argv.includes("--zero") }).then((s) =>
+    console.log(s.url),
+  );

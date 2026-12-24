@@ -14,6 +14,7 @@ import { LocalProvider } from "../../src/genesis/local/provider.js";
 import { assembleContent, complete, translateRows, writeMaster } from "../../src/genesis/local/compose.js";
 import { scanResources } from "../../src/genesis/resources.js";
 import { buildDossier } from "../../src/genesis/science/dossier.js";
+import { namesDrug } from "../../src/genesis/science/names.js";
 import { classifyStudy } from "../../src/genesis/science/study.js";
 import { verifyArticle } from "../../src/genesis/science/evidence.js";
 import { copied } from "../../src/genesis/science/originality.js";
@@ -99,7 +100,15 @@ for (const record of records) {
           ),
         ]),
       );
-      const v = verifyArticle({ record, canonical: {}, content, study: classifyStudy(record), claims: [], drugs: dossier.drugs, retraction: "none" });
+      const v = verifyArticle({
+        record,
+        canonical: {},
+        content,
+        study: classifyStudy(record),
+        claims: [],
+        drugs: dossier.drugs.filter((d) => namesDrug(record.title, d)).slice(0, 2),
+        retraction: "none",
+      });
       row.verdict = v.verdict;
       row.issues = v.issues.map((i) => `${i.lang ?? ""}:${i.code}${i.value ? `=${i.value}` : ""}`);
       const c = copied(final.map((s) => s.en).join(" "), record.abstract);

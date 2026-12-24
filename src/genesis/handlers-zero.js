@@ -7,6 +7,7 @@
 import { PermanentError } from "./missions.js";
 import { buildDossier, DOSSIER_VERSION } from "./science/dossier.js";
 import { factSheet } from "./science/factsheet.js";
+import { namesDrug } from "./science/names.js";
 import { classifyStudy } from "./science/study.js";
 import { verifyArticle } from "./science/evidence.js";
 import { semanticCheck } from "./science/semantic.js";
@@ -212,7 +213,8 @@ export const ZERO_TYPES = [
         content: draft.content,
         study: classifyStudy(pub.record),
         claims: [],
-        drugs: draft.mode === "local" ? dossier.drugs.slice(0, 2) : [],
+        // Seul un médicament du titre doit être nommé ; les autres sont contrôlés phrase par phrase.
+        drugs: draft.mode === "local" ? dossier.drugs.filter((d) => namesDrug(pub.record.title, d)).slice(0, 2) : [],
         retraction: pub.retraction,
       });
       return {

@@ -4,7 +4,7 @@
  * même chose. L'IA rédige, ce module décide si le texte est publiable.
  */
 import { extractNumbers, normalizeText, NumberIndex } from "./numbers.js";
-import { drugKey } from "./entities.js";
+import { namesDrug } from "./names.js";
 
 const squash = (s) =>
   normalizeText(s)
@@ -103,12 +103,7 @@ export function verifyArticle({ record, canonical, content, study, claims, drugs
     if (re(ADVICE)?.test(text)) add("major", "medical-advice", lang, { excerpt: text.match(re(ADVICE))[0] });
     if (NULL_RESULT.test(record.abstract) && re(NEGATION) && !re(NEGATION).test(text)) add("critical", "null-result-hidden", lang);
 
-    const keys = new Set((text.match(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9-]{3,}/g) ?? []).map(drugKey));
-    for (const d of drugs) {
-      const k = drugKey(d);
-      if (![...keys].some((x) => x === k || (k.length >= 6 && (x.startsWith(k) || x.startsWith(k.slice(0, -1))))))
-        add("major", "drug-missing", lang, { value: d });
-    }
+    for (const d of drugs) if (!namesDrug(text, d)) add("major", "drug-missing", lang, { value: d });
     const ids = text.match(/\bNCT\d{8}\b|\b10\.\d{4,9}\/\S+/g) ?? [];
     for (const id of ids)
       if (!`${record.abstract} ${record.doi} ${(record.dataBanks ?? []).map((b) => b.id).join(" ")}`.includes(id.replace(/[.,;)]+$/, "")))

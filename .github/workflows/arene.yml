@@ -11,7 +11,7 @@ env:
   NODE_NO_WARNINGS: "1"
 
 jobs:
-  notices:
+  classement:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -21,13 +21,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node test/arena/notices.mjs 120 90 7
+      - run: node test/arena/ranking.mjs
 
   redaction:
     strategy:
       fail-fast: false
       matrix:
-        model: [gemma-4-e2b, qwen3.5-4b, gemma-4-e4b]
+        model: [gemma-4-e2b, gemma-4-e4b]
     runs-on: windows-latest
     timeout-minutes: 90
     env:

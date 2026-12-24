@@ -25,19 +25,69 @@ export function decisionRow(d) {
       : h("div", { class: "item", style: { cursor: "default" } }, inner),
   );
 }
+/** Hypothèses et verdicts, échecs compris. */
+function trials(list) {
+  const score = (x) => (x ? num(x.ndcgAt5, 3) : "—");
+  return h(
+    "section",
+    {},
+    h("h2", {}, t("memory.experiments")),
+    h("p", { class: "soft" }, t("memory.experimentsNote")),
+    list.length
+      ? table(
+          [t("memory.hypothesis"), { text: t("memory.trial"), n: true }, { text: t("memory.reserved"), n: true }, t("memory.decision")],
+          list.slice(0, 12).map((x) => ({
+            cells: [
+              x.hypothesis.origin === "feedback"
+                ? t("memory.fromFeedback", { n: num(x.hypothesis.signals) })
+                : t("memory.shift", {
+                    criterion: t(`criterion.${x.hypothesis.criterion}`),
+                    delta: `${x.hypothesis.delta > 0 ? "+" : "−"}${num(Math.abs(x.hypothesis.delta) * 100)}`,
+                  }),
+              score(x.development),
+              score(x.holdout),
+              h(
+                "span",
+                {},
+                mark({ candidate: "ok", rejected: "bad", refused: "bad" }[x.status] ?? "hold", t(`experiment.${x.status}`)),
+                x.reasons.length ? h("span", { class: "soft small" }, ` ${x.reasons.map((r) => t(`why.${r.code}`)).join(", ")}`) : null,
+              ),
+            ],
+          })),
+        )
+      : h("p", { class: "soft" }, t("memory.experimentsNone")),
+  );
+}
 const METRICS = ["precisionAt5", "recall", "ndcgAt5", "redundancyAt5"];
 
 export default {
   on: /^(article\.|strategy\.|feedback\.|archive\.|discovery\.)/,
   async render() {
     const kind = app.params.kind ?? "";
-    const [m, { decisions }] = await Promise.all([get("/api/memory"), get("/api/decisions", { kind, limit: Number(app.params.limit) || 30 })]);
+    const [m, { experiments }, { decisions }] = await Promise.all([
+      get("/api/memory"),
+      get("/api/experiments"),
+      get("/api/decisions", { kind, limit: Number(app.params.limit) || 30 }),
+    ]);
     const act = async (path) => {
       const r = await send("POST", path);
       app.notify(r.ok ? t("common.done") : t("common.failed", { reason: r.error }));
       setTimeout(() => app.refresh(), 500);
     };
-    const kinds = ["", "ranking", "screening", "claim", "verification", "publication", "human-review", "strategy"];
+    const kinds = [
+      "",
+      "ranking",
+      "screening",
+      "claim",
+      "verification",
+      "publication",
+      "human-review",
+      "strategy",
+      "sentence",
+      "semantic",
+      "cost-veto",
+      "economy",
+    ];
     return [
       head(t("nav.memory"), t("memory.lede")),
       h(
@@ -106,6 +156,7 @@ export default {
             : h("p", { class: "soft" }, t("memory.feedbackNone")),
         ),
       ),
+      trials(experiments),
       h(
         "section",
         {},
