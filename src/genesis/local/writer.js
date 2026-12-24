@@ -173,6 +173,9 @@ export function judge({ text, lang, refs, slot, dossier, master = null }) {
       translation: Boolean(master),
     }),
   );
+  // Mot à cheval sur deux écritures : « الليسدexamfetamine ». Les particules soudées (« وPsilocybin », « بـ ») restent permises.
+  if (lang === "ar" && /[\u0621-\u064a]{3,}[A-Za-z]{2,}|[A-Za-z]{2,}[\u0621-\u064a]{2,}/.test(text))
+    issues.push({ severity: "critical", code: "mixed-script", value: text.match(/\S*[\u0621-\u064a]+[A-Za-z]+\S*|\S*[A-Za-z]+[\u0621-\u064a]+\S*/)?.[0] });
   const inWords = spelledNumber(text, lang);
   if (inWords) issues.push({ severity: "critical", code: "number-in-words", value: inWords });
   if (master) {
@@ -210,6 +213,7 @@ export function repairRequest(items, dossier, lang) {
       copied: "too close to the evidence: change the order of ideas and the verbs, keep names and numbers",
       "group-added": `the cited evidence says nothing about ${i.value}`,
       "term-added": `"${i.value}" is not what the evidence says`,
+      "mixed-script": `"${i.value}" mixes two alphabets`,
       "term-lost": `write ${i.value}`,
       "number-in-words": `write the number with digits instead of "${i.value}"`,
       "wrong-language": `not written in ${LANGUAGE[lang]}`,

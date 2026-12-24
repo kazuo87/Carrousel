@@ -21,6 +21,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: node test/arena/notices.mjs 150 120 7
       - run: node test/arena/ranking.mjs
 
   redaction:
@@ -39,4 +40,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node test/arena/bench.mjs ${{ matrix.model }} --set essai
+      - run: node test/arena/bench.mjs ${{ matrix.model }} --set essai --semantic

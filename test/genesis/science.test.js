@@ -321,3 +321,49 @@ test("dénominations communes : segments de l'OMS reconnus, mots courants laiss�
   for (const w of ["cholesterol", "in April 2026", "carbapenem", "Stuttgart", "alpha-glucosidase", "concept", "peptide", "platelets"])
     assert.deepEqual(names(`Study of ${w} levels`), [], w);
 });
+
+test("famille du médicament : un biologique est reconnu par son nom, un mot ordinaire ne l'est pas", () => {
+  const base = {
+    pmid: "1",
+    journal: "J",
+    journalAbbrev: "J",
+    doi: "",
+    language: "eng",
+    entrezDate: "2026-10-01",
+    pubDate: "2026-10-01",
+    publicationTypes: ["Randomized Controlled Trial"],
+    meshTerms: [],
+    keywords: [],
+    corrections: [],
+    authors: [],
+    dataBanks: [],
+    chemicals: [],
+  };
+  const body =
+    "In this randomized trial, 300 patients received the study drug or placebo for 52 weeks. The primary endpoint was clinical remission. Remission occurred in 45.0% of patients versus 20.0% with placebo (P<0.001). Adverse events were similar between groups. ".repeat(
+      2,
+    );
+  const rel = (title, topic) => {
+    // Comme dans une vraie notice, le résumé renomme le produit étudié.
+    const name = title.split(/ (?:in|for|and) /)[0];
+    const abstract = `${name} was evaluated. ${body} Results favoured ${name}.`;
+    return rankAll(
+      [{ ...base, title, abstract, abstractSections: [{ label: "", text: abstract }] }],
+      TOPICS.find((t) => t.id === topic),
+      { now: Date.parse("2026-10-02") },
+    )[0].criteria.relevance.score;
+  };
+  for (const [title, topic] of [
+    ["Risankizumab in children with psoriasis", "biologiques"],
+    ["TNF antagonists for ulcerative colitis", "biologiques"],
+    ["Tirzepatide in adolescents with obesity", "peptides"],
+    ["Inclisiran in familial hypercholesterolaemia", "therapie-genique-arn"],
+    ["Sulbactam-durlobactam for resistant infections", "antimicrobiens"],
+  ])
+    assert.ok(rel(title, topic) >= 0.25, `${title} : ${rel(title, topic)}`);
+  for (const [title, topic] of [
+    ["Yoga for chronic back pain in adults", "biologiques"],
+    ["Peptide-free diet and school performance", "therapie-genique-arn"],
+  ])
+    assert.ok(rel(title, topic) < 0.25, `${title} : ${rel(title, topic)}`);
+});

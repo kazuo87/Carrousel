@@ -43,19 +43,22 @@ export class Installer {
   }
 
   list() {
-    return Object.entries(LOCAL_MODELS).map(([id, m]) => ({
-      id,
-      label: m.label,
-      kind: m.kind,
-      size: m.size,
-      licence: m.licence,
-      origin: m.origin,
-      ramMb: m.ramMb,
-      quantization: m.quantization,
-      sha256: m.sha256,
-      installed: Boolean(this.installed(id)),
-      job: this.job?.id === id ? { received: this.job.received, size: m.size } : null,
-    }));
+    // Un modèle écarté n'apparaît que s'il est déjà présent, pour pouvoir être supprimé.
+    return Object.entries(LOCAL_MODELS)
+      .filter(([id, m]) => m.offered !== false || this.installed(id))
+      .map(([id, m]) => ({
+        id,
+        label: m.label,
+        kind: m.kind,
+        size: m.size,
+        licence: m.licence,
+        origin: m.origin,
+        ramMb: m.ramMb,
+        quantization: m.quantization,
+        sha256: m.sha256,
+        installed: Boolean(this.installed(id)),
+        job: this.job?.id === id ? { received: this.job.received, size: m.size } : null,
+      }));
   }
 
   freeMb() {

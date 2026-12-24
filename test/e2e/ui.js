@@ -393,7 +393,7 @@ try {
     g.settings.update({ interfaceLanguage: "fr", appearance: "dark" });
     await visit("costs");
     await page.reload();
-    await page.waitForTimeout(500);
+    await page.waitForFunction(() => /\$/.test(document.querySelector("#main").textContent));
     const costs = await page.textContent("#main");
     assert.match(costs, /0,00\s?\$/);
     assert.match(costs, /Aucune dépense d'API possible/);
@@ -417,7 +417,9 @@ try {
     assert.match(settings, /licence Apache-2.0/);
     ok("réglages", "modèles avec taille, mémoire et licence, aucune clé payante demandée");
     assert.deepEqual(errors, []);
+    await page.goto("about:blank"); // la page quitte le serveur avant qu'il ne s'arrête
     await zero.close();
+    errors.splice(0);
   }
 } catch (err) {
   console.error(err);

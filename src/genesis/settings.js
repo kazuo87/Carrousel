@@ -34,7 +34,7 @@ const SCHEMA = {
   /** Rédaction, distincte de la publication : 30 par sujet permettent un article par cycle de six minutes. */
   productionPerTopicPerDay: [30, int(0, 240)],
   maxReviewBacklog: [120, int(1, 2000)],
-  localModel: ["gemma-4-e4b", (v) => LOCAL_MODELS[v]?.kind === "text"],
+  localModel: ["gemma-4-e4b", (v) => LOCAL_MODELS[v]?.kind === "text" && LOCAL_MODELS[v].offered !== false],
   localEnabled: [true, bool],
   /** Temps de calcul local par jour. 0 veut dire zéro. */
   localMaxHoursPerDay: [24, num(0, 24)],

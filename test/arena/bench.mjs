@@ -131,6 +131,7 @@ for (const record of records) {
   rows.push(row);
   console.log("LIGNE", JSON.stringify(row));
 }
+if (process.argv.includes("--semantic")) await semantic(sealed);
 await provider.stop();
 if (!process.argv.includes("--fixtures")) seal(`${modelId}-${String(arg("--shard") ?? "0/1").replace("/", "-")}`, sealed);
 const ok = rows.filter((r) => r.complete);
@@ -151,6 +152,60 @@ console.log(
     sorties: governor.summary(),
   }),
 );
+/**
+ * Le contrôle du sens distingue-t-il une phrase appuyée sur sa preuve d'une phrase appuyée sur une autre preuve de la
+ * même étude ? C'est le cas difficile : même sujet, même vocabulaire.
+ */
+async function semantic(items) {
+  console.log("INSTALLATION vecteurs", JSON.stringify(await install.install("qwen3-embedding-0.6b")));
+  const dot = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0);
+  const out = { evidence: { fr: [[], []], en: [[], []], ar: [[], []] }, cross: { fr: [[], []], ar: [[], []] } };
+  const t0 = Date.now();
+  let texts = 0;
+  for (const a of items) {
+    const rows = a.rows.filter((r) => !["title", "dek"].includes(r.slot) && r.refs.length <= 3);
+    if (rows.length < 3) continue;
+    const list = [...a.assertions.map((x) => x.quote), ...rows.flatMap((r) => [r.en, r.fr, r.ar])];
+    texts += list.length;
+    const v = await provider.embed(list);
+    const at = new Map(a.assertions.map((x, i) => [x.id, v[i]]));
+    const vec = (i, k) => v[a.assertions.length + i * 3 + k];
+    rows.forEach((r, i) => {
+      const others = a.assertions.filter((x) => !r.refs.includes(x.id)).map((x) => at.get(x.id));
+      for (const [k, l] of ["en", "fr", "ar"].entries()) {
+        out.evidence[l][0].push(Math.max(...r.refs.map((id) => dot(vec(i, k), at.get(id)))));
+        for (const o of others) out.evidence[l][1].push(dot(vec(i, k), o));
+        if (l === "en") continue;
+        out.cross[l][0].push(dot(vec(i, k), vec(i, 0)));
+        rows.forEach((_, j) => j !== i && out.cross[l][1].push(dot(vec(i, k), vec(j, 0))));
+      }
+    });
+  }
+  const q = (x, p) => {
+    const s = [...x].sort((a, b) => a - b);
+    return Math.round(s[Math.min(s.length - 1, Math.floor(p * s.length))] * 1000) / 1000;
+  };
+  const auc = ([p, n]) =>
+    Math.round((p.reduce((s, x) => s + n.reduce((k, y) => k + (x > y ? 1 : x === y ? 0.5 : 0), 0), 0) / (p.length * n.length)) * 1000) / 1000;
+  for (const [kind, langs] of Object.entries(out))
+    for (const [l, pair] of Object.entries(langs))
+      console.log(
+        "SENS",
+        JSON.stringify({
+          kind,
+          lang: l,
+          justes: pair[0].length,
+          fausses: pair[1].length,
+          auc: auc(pair),
+          justes_p1_p5_p50: [q(pair[0], 0.01), q(pair[0], 0.05), q(pair[0], 0.5)],
+          fausses_p50_p95: [q(pair[1], 0.5), q(pair[1], 0.95)],
+          seuils: Object.fromEntries(
+            [0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75].map((s) => [s, [pair[0].filter((x) => x < s).length, pair[1].filter((x) => x < s).length]]),
+          ),
+        }),
+      );
+  console.log("SENS", JSON.stringify({ textes: texts, secondes: Math.round((Date.now() - t0) / 1000) }));
+}
 function count(list) {
   const o = {};
   for (const x of list) o[x] = (o[x] ?? 0) + 1;

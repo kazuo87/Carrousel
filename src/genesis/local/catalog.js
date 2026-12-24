@@ -25,7 +25,9 @@ export const RUNTIME = {
 };
 
 export const LOCAL_MODELS = {
+  // Essayé et écarté par le banc d'essai (arabe insuffisant) : gardé pour comparaison, jamais proposé.
   "qwen3.5-2b": {
+    offered: false,
     label: "Qwen 3.5 2B",
     kind: "text",
     file: "Qwen3.5-2B-Q4_K_M.gguf",
@@ -37,7 +39,9 @@ export const LOCAL_MODELS = {
     ramMb: 2600,
     quantization: "Q4_K_M",
   },
+  // Essayé et écarté par le banc d'essai (arabe insuffisant) : gardé pour comparaison, jamais proposé.
   "qwen3.5-4b": {
+    offered: false,
     label: "Qwen 3.5 4B",
     kind: "text",
     file: "Qwen3.5-4B-Q4_K_M.gguf",

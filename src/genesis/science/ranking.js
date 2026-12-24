@@ -55,7 +55,31 @@ function pharmaceutical(record) {
   return { share: (record.abstract.match(PHARMA) ?? []).length >= 3 ? 0.4 : 0.2, code: "no-substance" };
 }
 
-function relevance(record, topic) {
+/**
+ * La famille d'un médicament se lit dans son nom international : « risankizumab » est un anticorps même si le titre ne
+ * le dit pas. Sans cela, un essai de phase 3 d'un biologique passait pour hors sujet.
+ */
+const FAMILY = {
+  biologiques:
+    /\b[a-z]{3,}(?:mab|cept|kinra)\b|\b(?:anti-)?(?:tnf|il-?\d+\w*|interleukin-?\d*|integrin|pd-?l?1|cd\d+|b-cell|t-cell|her2|vegf|egfr|fcrn|bcma)[- ](?:antagonists?|inhibitors?|blockers?|targeted|directed|blockade)\b|\bbispecifics?\b/gi,
+  peptides: /\b[a-z]{3,}(?:tide|relin|pressin|glucagon)\b|\bglp-1(?: receptor)?\b/gi,
+  "therapie-genique-arn": /\b[a-z]{3,}(?:siran|rsen|parvovec|leucel|temcel)\b/gi,
+  antimicrobiens:
+    /\b[a-z]{3,}(?:cillin|mycin|micin|floxacin|cycline|penem|vancin|bactam|bactam-\w+|conazole|fungin|navir|tegravir|buvir|ciclovir)\b|\bcef[a-z]{4,}\b/gi,
+};
+/** Suffixe à quatre lettres d'un biosimilaire (« adalimumab-adaz ») : retenu seulement si le résumé parle de biosimilaire. */
+const BIOSIMILAR_NAME = /\b[a-z]{2,}(?:mab|cept|stim|ada|bev|tra|rit|inf|glargine|aspart)?-[a-z]{4}\b(?! \w+ing\b)/gi;
+function family(topic, title, abstract) {
+  const re = FAMILY[topic.id];
+  if (topic.id === "biosimilaires" && /\bbiosimilar/i.test(abstract))
+    return {
+      title: title.match(BIOSIMILAR_NAME)?.filter((x) => /(?:mab|cept|stim|^ada|^bev|^tra|^rit|^inf|glargine|aspart)-/i.test(x)) ?? [],
+      count: abstract.match(/\bbiosimilar/gi).length,
+    };
+  return re ? { title: [...new Set(title.match(re) ?? [])], count: (abstract.match(re) ?? []).length } : { title: [], count: 0 };
+}
+
+function relevance(record, topic, study) {
   const reasons = [];
   const title = record.title.toLowerCase();
   const abstract = record.abstract.toLowerCase();
@@ -63,12 +87,18 @@ function relevance(record, topic) {
   const inTitle = topic.keywords.filter((k) => termCount(title, k));
   const inIndex = topic.keywords.filter((k) => termCount(index, k));
   const inAbstract = topic.keywords.filter((k) => termCount(abstract, k));
+  const kin = family(topic, title, abstract);
+  for (const name of kin.title) if (!inTitle.includes(name)) inTitle.push(name);
+  // Un essai randomisé d'un produit de santé appartient au sujet « essais cliniques », que le mot figure ou non au titre.
+  if (topic.id === "essais-cliniques" && study?.type === "rct") inTitle.push("randomised");
   if (inTitle.length) reasons.push({ code: "keywords-title", terms: inTitle.slice(0, 4) });
   if (inIndex.length) reasons.push({ code: "keywords-index", terms: inIndex.slice(0, 4) });
   if (!inTitle.length && !inIndex.length && inAbstract.length) reasons.push({ code: "keywords-abstract", terms: inAbstract.slice(0, 4) });
   // Densité : un terme isolé dans un long résumé ne fait pas un article sur le sujet.
-  const occurrences = topic.keywords.reduce((n, k) => n + Math.min(termCount(abstract, k), 3), 0);
-  const { share, code } = pharmaceutical(record);
+  const occurrences = topic.keywords.reduce((n, k) => n + Math.min(termCount(abstract, k), 3), 0) + Math.min(kin.count, 4);
+  const substance = pharmaceutical(record);
+  // Un nom de famille médicamenteuse au titre établit à lui seul qu'il s'agit d'un produit de santé.
+  const { share, code } = kin.title.length && substance.code !== "not-care" ? { share: 1 } : substance;
   if (code) reasons.push({ code });
   return {
     score: clamp(share * (0.4 * Math.min(1, inTitle.length / 2) + 0.3 * Math.min(1, inIndex.length / 2) + 0.3 * Math.min(1, occurrences / 6))),
@@ -225,7 +255,7 @@ export function rankRecord(
 
   const context = { now, similarity, knownEntities };
   const parts = {
-    relevance: relevance(record, topic),
+    relevance: relevance(record, topic, study),
     evidence: evidence(study),
     novelty: novelty(record, context),
     impact: impact(record, study),
