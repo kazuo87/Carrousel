@@ -28,4 +28,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node test/arena/bench.mjs ${{ matrix.model }} --set controle --shard ${{ matrix.part }} --back
+      - run: node test/arena/bench.mjs ${{ matrix.model }} --set finale --shard ${{ matrix.part }} --back-check --semantic

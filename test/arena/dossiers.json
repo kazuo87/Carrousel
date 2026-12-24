@@ -1,5 +1,5 @@
 {
-  "note": "PMID seulement : les résumés sont relus à la source. Réglages sur « essai ». « reserve » a servi de première mesure finale, puis à corriger ; elle contient un doublon (43072348) et un dossier déjà vu (42919804), soit 22 dossiers neufs. « controle » : tirage figé parmi les notices publiables jamais montrées à un modèle, mesuré une seule fois après correction.",
+  "note": "PMID seulement : les résumés sont relus à la source. Réglages sur « essai ». « reserve » a servi de première mesure finale, puis à corriger ; elle contient un doublon (43072348) et un dossier déjà vu (42919804), soit 22 dossiers neufs. « controle » : tirage figé parmi les notices publiables jamais montrées à un modèle, mesuré une seule fois après correction. « finale » : tirage figé après toutes les corrections du 24 décembre 2026, mesuré une seule fois sur le code livré.",
   "essai": [
     {
       "pmid": "42919002",
@@ -195,6 +195,72 @@
     },
     {
       "pmid": "42504735",
+      "topic": "therapie-genique-arn"
+    }
+  ],
+  "finale": [
+    {
+      "pmid": "42919968",
+      "topic": "antimicrobiens"
+    },
+    {
+      "pmid": "43073062",
+      "topic": "antimicrobiens"
+    },
+    {
+      "pmid": "42645084",
+      "topic": "biologiques"
+    },
+    {
+      "pmid": "43071853",
+      "topic": "biologiques"
+    },
+    {
+      "pmid": "42611525",
+      "topic": "biosimilaires"
+    },
+    {
+      "pmid": "42504812",
+      "topic": "biosimilaires"
+    },
+    {
+      "pmid": "42641049",
+      "topic": "essais-cliniques"
+    },
+    {
+      "pmid": "42788834",
+      "topic": "essais-cliniques"
+    },
+    {
+      "pmid": "42507461",
+      "topic": "nouveaux-medicaments"
+    },
+    {
+      "pmid": "42507437",
+      "topic": "nouveaux-medicaments"
+    },
+    {
+      "pmid": "42507607",
+      "topic": "peptides"
+    },
+    {
+      "pmid": "42507284",
+      "topic": "peptides"
+    },
+    {
+      "pmid": "42790169",
+      "topic": "pharmaceutique"
+    },
+    {
+      "pmid": "42648564",
+      "topic": "pharmaceutique"
+    },
+    {
+      "pmid": "43070491",
+      "topic": "therapie-genique-arn"
+    },
+    {
+      "pmid": "42648642",
       "topic": "therapie-genique-arn"
     }
   ]

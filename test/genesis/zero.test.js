@@ -352,3 +352,29 @@ test("modèle installé après coup : les fiches en attente ne bloquent pas la r
   assert.equal(w.g.archive.article(sheet).mode, "local", "la fiche est devenue un article");
   assert.equal(w.g.rewrite(sheet).ok, false, "un article rédigé n'est pas réécrit par cette voie");
 });
+
+test("arabe relu par retraduction : corrigé si possible, sinon montré au lecteur ; réglage coupé, aucun appel", async () => {
+  // Mot médical présent dans les phrases du corpus d'essai, donc dans la phrase maître.
+  const mislead = { word: "transplantation|pharmacokinetics", by: "furniture" };
+  const run = async (options, settings = {}) => {
+    const local = new FakeLocal(options);
+    const w = await openWorld({ local, settings: { ...ZERO, ...settings } });
+    await w.cycle();
+    const id = w.g.db.get("SELECT id FROM articles LIMIT 1").id;
+    const a = w.g.archive.article(id);
+    const back = local.calls.filter((c) => /word for word/.test(c.system)).length;
+    await w.close();
+    return { a, back };
+  };
+  const plain = await run({});
+  assert.equal(plain.back, 1, "une seule retraduction quand rien ne manque");
+  assert.equal(plain.a.gate, "ready");
+  const cured = await run({ mislead: { ...mislead, cured: true } });
+  assert.equal(cured.back, 2, "la phrase corrigée est relue");
+  assert.equal(cured.a.gate, "ready");
+  assert.match(JSON.stringify(cured.a.versions?.ar ?? cured.a), /هذا البحث/, "la seconde version a remplacé la première");
+  const stubborn = await run({ mislead });
+  assert.equal(stubborn.a.gate, "semantic", "un doute n'est jamais publié seul");
+  assert.ok(stubborn.a.weak.length >= 1 && stubborn.a.weak[0].lang === "ar" && stubborn.a.weak[0].words.length >= 1, JSON.stringify(stubborn.a.weak));
+  assert.equal((await run({ mislead }, { backCheck: false })).back, 0);
+});

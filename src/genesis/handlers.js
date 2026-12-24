@@ -673,12 +673,17 @@ export const MISSION_TYPES = [
       const verdict = issues.some((i) => i.severity === "critical") ? "blocked" : verification.verdict;
       const semantic = ctx.inputs.semantic && ctx.inputs.semantic !== "unavailable" ? ctx.resultOf(ctx.inputs.semantic) : null;
       const dossier = ctx.inputs.dossier ? ctx.resultOf(ctx.inputs.dossier).dossier : null;
+      // Mots médicaux que la retraduction n'a pas retrouvés, puis phrases éloignées de leur preuve.
+      const doubts = (ctx.inputs.draft ? (ctx.resultOf(ctx.inputs.draft).rows ?? []) : []).flatMap((r) =>
+        (r.doubt ?? []).map((d) => ({ lang: d.lang, text: r[d.lang], words: d.words })),
+      );
+      const weak = [...doubts, ...(semantic?.weak ?? [])];
       const gate =
         verdict === "blocked"
           ? "blocked"
           : dossier?.injection.suspected
             ? "injection"
-            : semantic?.weak.length
+            : weak.length
               ? "semantic"
               : ctx.inputs.semantic === "unavailable"
                 ? "unchecked"
@@ -694,7 +699,7 @@ export const MISSION_TYPES = [
         issues,
         stats: { ...verification.stats, ...(semantic ? { semantic: { checked: semantic.checked, mean: semantic.mean, weak: semantic.weak.length } } : {}) },
         dossier,
-        weak: semantic?.weak ?? [],
+        weak,
       });
       return { articleId: `pmid-${pmid}`, status, verdict, gate, issues: issues.length };
     },
@@ -945,7 +950,7 @@ function assemble(ctx, { verdict, issues, stats, dossier = null, weak = [] }) {
     },
     canonical: draft.mode === "ai" ? canonical : null,
     mode: draft.mode,
-    ...(weak.length ? { weak: weak.slice(0, 6).map(({ lang, text }) => ({ lang, text })) } : {}),
+    ...(weak.length ? { weak: weak.slice(0, 6).map(({ lang, text, words }) => ({ lang, text, ...(words ? { words } : {}) })) } : {}),
     ...(dossier
       ? {
           evidence: {

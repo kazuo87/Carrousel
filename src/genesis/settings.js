@@ -43,6 +43,7 @@ const SCHEMA = {
   localMaxMinutes: [12, int(1, 60)],
   pauseOnBattery: [true, bool],
   semanticCheck: [true, bool],
+  backCheck: [true, bool],
   appearance: ["dark", oneOf("dark", "light", "system")],
   maxPerTopicPerDay: [5, int(0, 50)],
   disabledTopics: [[], (v) => Array.isArray(v) && v.every((x) => typeof x === "string" && x.length < 60)],

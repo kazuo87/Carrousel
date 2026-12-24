@@ -2,7 +2,20 @@
 import { latinize, namesDrug, restoreNames } from "../science/names.js";
 import { plainSymbols, temperSignificance } from "../science/nuance.js";
 import { copied } from "../science/originality.js";
-import { assembleContent, cleanSentence, complete, dedupe, failing, flatten, judge, masterRequest, repairRequest, translationRequest } from "./writer.js";
+import { drift } from "../science/backcheck.js";
+import {
+  assembleContent,
+  backRequest,
+  cleanSentence,
+  complete,
+  dedupe,
+  failing,
+  flatten,
+  judge,
+  masterRequest,
+  repairRequest,
+  translationRequest,
+} from "./writer.js";
 
 /** Article maître : génération, contrôle, une seule réécriture des phrases fautives. */
 export async function writeMaster(dossier, generate, options = {}) {
@@ -41,7 +54,7 @@ export async function writeMaster(dossier, generate, options = {}) {
 const list = (r) => Object.values(r.data ?? {}).find(Array.isArray) ?? [];
 
 /** Version d'une langue. Une phrase qui échoue deux fois est retirée partout : les langues restent parallèles. */
-export async function translateRows(rows, lang, dossier, generate, options = {}) {
+export async function translateRows(rows, lang, dossier, generate, { backCheck = false, ...options } = {}) {
   const log = [];
   const check = (s) => failing(judge({ text: s[lang], lang, refs: s.refs, slot: s.slot, dossier, master: s.en }));
   const r = await generate({
@@ -85,7 +98,49 @@ export async function translateRows(rows, lang, dossier, generate, options = {})
     if (issues.length) log.push({ lang, slot: s.slot, stage: "dropped", text: s[lang], issues });
     else kept.push(s);
   }
+  if (backCheck && kept.length) await proofread(kept, lang, { dossier, generate, options, check, clean, log });
   return { rows: kept, log, written: rows.length };
+}
+
+/**
+ * Relecture par retraduction à l'aveugle. Une phrase où un mot médical a disparu est retraduite une fois, avec le mot en
+ * cause ; la version où le moins de mots manquent est gardée. S'il en manque encore, la phrase est signalée au lecteur.
+ */
+async function proofread(rows, lang, { dossier, generate, options, check, clean, log }) {
+  const lostIn = async (items, texts, task) => {
+    const r = await generate({ ...backRequest(texts, lang), ...options, task });
+    return items.map((s, i) => drift(s.en, String(list(r)[i] ?? "")).lost);
+  };
+  const first = await lostIn(
+    rows,
+    rows.map((s) => s[lang]),
+    `back-${lang}`,
+  );
+  const doubtful = rows.map((s, i) => ({ s, lost: first[i] })).filter((x) => x.lost.length);
+  if (!doubtful.length) return;
+  const issues = (lost) => [{ severity: "major", code: "word-lost", value: lost.join(", ") }];
+  doubtful.forEach(({ s, lost }) => log.push({ lang, slot: s.slot, stage: "first", text: s[lang], issues: issues(lost) }));
+  const fixed = await generate({
+    ...repairRequest(
+      doubtful.map(({ s, lost }) => ({ master: s.en, text: s[lang], issues: issues(lost) })),
+      dossier,
+      lang,
+    ),
+    ...options,
+    task: `repair-${lang}`,
+  });
+  const candidates = doubtful.map(({ s }, i) => clean(list(fixed)[i], s.en));
+  const second = await lostIn(
+    doubtful.map((x) => x.s),
+    candidates.map((t, i) => t || doubtful[i].s[lang]),
+    `back-${lang}`,
+  );
+  doubtful.forEach(({ s, lost }, i) => {
+    const better = candidates[i] && second[i].length < lost.length && !check({ ...s, [lang]: candidates[i] }).length;
+    if (better) s[lang] = candidates[i];
+    const still = better ? second[i] : lost;
+    if (still.length) s.doubt = [...(s.doubt ?? []), { lang, words: still }];
+  });
 }
 
 export { assembleContent, complete };

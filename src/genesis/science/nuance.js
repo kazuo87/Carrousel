@@ -182,6 +182,41 @@ function knownAcronym(token, source) {
       long.some((w) => w.length > 6 && [...letters].reduce((at, c) => (at < 0 ? at : w.indexOf(c, at) + 1 || -1), 0) > 0 && w[0] === letters[0]))
   );
 }
+/**
+ * « For A and B, −4.2 vs −2.6 and −4.5 vs −2.4, respectively » : écrire « for A and B, −4.2 vs −2.6 » donne à B les
+ * chiffres de A.
+ */
+function mergedPair(plain, quotes) {
+  if (/\b(?:respectively|both|each)\b/i.test(plain)) return null;
+  for (const quote of quotes) {
+    if (!/\brespectively\b/i.test(quote)) continue;
+    const q = normalizeText(quote);
+    const outside = q.replace(/\([^()]*\)/g, " ");
+    const values = (t) =>
+      new Set(
+        extractNumbers(t, "en")
+          .filter((n) => n.decimals || n.unit === "%")
+          .map((n) => n.value),
+      );
+    const wanted = values(outside);
+    const said = [...values(plain)].filter((v) => wanted.has(v));
+    if (!said.length || said.length > wanted.size / 2) continue;
+    for (const [pair, a, b] of outside.matchAll(/\b([A-Z][\w-]{1,}) and ([A-Z][\w-]{1,})\b/g))
+      if (new RegExp(`\\b${esc(a)}\\b[^.;]{0,20}\\b(?:and|or)\\b[^.;]{0,12}\\b${esc(b)}\\b`).test(plain)) return pair;
+  }
+  return null;
+}
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** « adalimumab-adaz » est un biosimilaire : écrire « adalimumab » parle d'un autre médicament. */
+function lostSuffix(plain, reference) {
+  const m = reference.match(
+    /(?:\b\w+(?:mab|cept|stim|poetin|glargine|aspart|lispro)|\b[A-Z]{3})\)?-(?!like|free|type|dose|rich|naive|only|plus|week|year|days|high|low\b)([a-z]{4})\b/,
+  );
+  if (!m || !/\w+(?:mab|cept|stim|poetin|glargine|aspart|lispro)\b/i.test(plain)) return null;
+  const brand = reference.match(/\b([A-Z][a-z]{4,})(?:®|™)/)?.[1];
+  return plain.includes(`-${m[1]}`) || /biosimilar/i.test(plain) || (brand && plain.includes(brand)) ? null : `${m[0].replace(/[()]/g, "")}, a biosimilar`;
+}
+
 /** Sigles d'usage général, compris sans la source. */
 const COMMON =
   /^(?:DNA|RNA|mRNA|FDA|EMA|WHO|US|USA|UK|EU|CI|HR|OR|RR|SD|SE|BMI|HIV|AIDS|PCR|MRI|CT|ECG|EEG|ICU|IV|II|III|I|IgA|IgG|IgM|IgE|T|B|LDL|HDL|LDL-C|HDL-C|HbA1c|COVID-19|SARS-CoV-2|pH|CD\d+\+?|UV|NMR|HPLC)$/;
@@ -228,6 +263,10 @@ export function checkNuance({ text, lang, quotes, source = quotes.join(" "), mas
     !/\b(?:cohorts?|groups?|blocks?|sets?|each|per)\b/i.test(plain)
   )
     issues.push({ severity: "critical", code: "qualifier-lost", value: each[0].trim() });
+  const merged = mergedPair(plain, quotes);
+  if (merged) issues.push({ severity: "critical", code: "pair-merged", value: merged });
+  const suffix = lostSuffix(plain, reference);
+  if (suffix) issues.push({ severity: "critical", code: "qualifier-lost", value: suffix });
   if (/\bstatistically significant/i.test(plain) && !TESTED.test(reference)) issues.push({ severity: "critical", code: "significance-added" });
   const top = plain.match(SUPERLATIVE);
   if (top && !SIZE.test(reference)) issues.push({ severity: "critical", code: "term-added", value: top[0] });

@@ -237,6 +237,7 @@ export function repairRequest(items, dossier, lang) {
       "term-lost": `write ${i.value}`,
       "bound-lost": `keep the limit: ${i.value}`,
       "qualifier-lost": `the evidence says "${i.value}": keep this qualifier`,
+      "pair-merged": `the evidence gives different values for "${i.value}" (respectively): give both pairs of values, or speak of one only`,
       "significance-added": "the evidence reports no statistical test: do not write 'statistically significant'",
       "number-in-words": `write the number with digits instead of "${i.value}"`,
       "wrong-language": `not written in ${LANGUAGE[lang]}`,
@@ -244,6 +245,7 @@ export function repairRequest(items, dossier, lang) {
       "drug-missing": `write the drug name with exactly this spelling: ${i.value}`,
       fragment: "incomplete sentence",
       "no-reference": "no evidence cited",
+      "word-lost": `in the first attempt, "${i.value}" was translated by a word that means something else: use the exact medical term`,
       "title-general": "a title must name what this study tested, not a general fact",
     })[i.code] ?? i.code;
   if (lang === "en") {

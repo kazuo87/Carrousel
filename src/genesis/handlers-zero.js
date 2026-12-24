@@ -161,7 +161,15 @@ export const ZERO_TYPES = [
     objective: (i) => `Version ${i.lang} de PMID ${i.pmid}, phrase par phrase`,
     async run(ctx) {
       const { rows, model, digest } = ctx.resultOf(ctx.inputs.from);
-      return { ...(await translateRows(rows, ctx.inputs.lang, dossierOf(ctx), generator(ctx), { seed: 7 + ctx.mission.attempts })), model, digest };
+      return {
+        ...(await translateRows(rows, ctx.inputs.lang, dossierOf(ctx), generator(ctx), {
+          seed: 7 + ctx.mission.attempts,
+          // L'arabe est la langue où le modèle se trompe le plus de mots.
+          backCheck: ctx.inputs.lang === "ar" && ctx.settings.get("backCheck"),
+        })),
+        model,
+        digest,
+      };
     },
     commit: (ctx, r) => report(ctx, r.log),
     next(ctx, r) {

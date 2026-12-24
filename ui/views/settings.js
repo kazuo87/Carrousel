@@ -216,7 +216,7 @@ export default {
             h(
               "div",
               {},
-              ["localEnabled", "semanticCheck", "pauseOnBattery", "localGpu"].map((k) => flag(s, k)),
+              ["localEnabled", "semanticCheck", "backCheck", "pauseOnBattery", "localGpu"].map((k) => flag(s, k)),
             ),
             number(s, "localMaxHoursPerDay", { min: 0, max: 24, step: 0.5 }),
             number(s, "localMaxMinutes", { min: 1, max: 60 }),

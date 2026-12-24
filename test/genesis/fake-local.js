@@ -8,8 +8,9 @@ export class FakeLocal {
   id = "local";
   billing = "none";
   calls = [];
-  constructor({ ready = true, embeddings = null, corrupt = null, breakLanguage = null, failure = null } = {}) {
-    Object.assign(this, { ready, embeddings, corrupt, breakLanguage, failure });
+  constructor({ ready = true, embeddings = null, corrupt = null, breakLanguage = null, failure = null, mislead = null } = {}) {
+    Object.assign(this, { ready, embeddings, corrupt, breakLanguage, failure, mislead });
+    this.memory = new Map();
     this.model = ready ? { id: "essai-local", sha256: "0".repeat(64) } : null;
     this.embeddingModel = embeddings ? { id: "essai-vecteurs", sha256: "1".repeat(64) } : null;
   }
@@ -57,9 +58,39 @@ export class FakeLocal {
             : { text: "The authors compared two groups of patients with the same follow-up.", refs: ["A1"] },
         ),
       };
+    // Retraduction : le modèle simulé se souvient de la phrase d'origine, sauf le mot qu'on lui fait perdre.
+    if (/into English, word for word/.test(system)) {
+      // Deux phrases sans valeur ont la même traduction simulée : on les rend dans l'ordre.
+      const seen = new Map();
+      return {
+        [field]: numbered.map((s) => {
+          const known = this.memory.get(s) ?? [[s, 0]];
+          const k = seen.get(s) ?? 0;
+          seen.set(s, k + 1);
+          return this.lose(...(known[k] ?? known.at(-1)));
+        }),
+      };
+    }
     const lang = /Arabic/.test(system) ? "ar" : "fr";
     if (lang === this.breakLanguage) return { [field]: numbered.map(() => "This sentence was not translated at all.") };
-    return { [field]: numbered.map((s) => translate(s, lang)) };
+    const again = /Mistakes of a first attempt/.test(prompt) ? 1 : 0;
+    const batch = [];
+    const out = {
+      [field]: numbered.map((s) => {
+        const said = translate(s, lang, again);
+        const t = /[.]$/.test(s) ? said : said.replace(/\.$/, "");
+        if (lang === "ar") batch.push([t, s]);
+        return t;
+      }),
+    };
+    for (const [t] of batch) this.memory.delete(t);
+    for (const [t, en] of batch) this.memory.set(t, [...(this.memory.get(t) ?? []), [en, again]]);
+    return out;
+  }
+  /** « mislead » : { word, by, cured } ; le mot revient à la seconde traduction si `cured`. */
+  lose(text, again) {
+    const m = this.mislead;
+    return !m || (again && m.cured) ? text : text.replace(new RegExp(m.word, "gi"), m.by);
   }
   async embed(texts) {
     // « ok » : tout proche de tout. « faibles » : les phrases rédigées s'écartent des preuves.
@@ -79,7 +110,7 @@ function paraphrase(text) {
 }
 
 const SIGNIFICANT = (s) => extractNumbers(s, "en").filter((n) => n.unit || n.decimals || n.value > 10);
-function translate(s, lang) {
+function translate(s, lang, again = 0) {
   // Phrase neutre portant les mêmes valeurs, unités et molécules que l'original.
   const names = [
     ...new Set(
@@ -93,6 +124,6 @@ function translate(s, lang) {
   return unit[lang](
     lang === "fr"
       ? `Dans cette étude, les auteurs rapportent les éléments suivants pour les patients : ${tail || "aucune valeur"}.`
-      : `يذكر المؤلفون في هذه الدراسة العناصر التالية لدى المرضى: ${tail || "دون قيمة"}.`,
+      : `يذكر المؤلفون في ${again ? "هذا البحث" : "هذه الدراسة"} العناصر التالية لدى المرضى: ${tail || "دون قيمة"}.`,
   );
 }

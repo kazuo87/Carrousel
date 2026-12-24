@@ -285,6 +285,14 @@ test("nuances : borne, qualificatif, classe, superlatif et test statistique gard
   const phase1 = "In Phase I, cohorts of three patients received ibrutinib 560 mg or 420 mg once daily.";
   assert.deepEqual(codes("Phase I involved three patients receiving 560 mg or 420 mg of ibrutinib.", phase1), ["qualifier-lost"]);
   assert.deepEqual(codes("In Phase I, cohorts of three patients took 560 mg or 420 mg of ibrutinib.", phase1), []);
+  const mg =
+    "Least-squares mean change at week 26 for MG-ADL and QMG total scores for gefurulimab vs placebo were -4.2 vs -2.6 (difference, -1.6; P < .001) and -4.5 vs -2.4 (difference, -2.1; P < .001), respectively.";
+  assert.deepEqual(codes("For MG-ADL and QMG total scores at week 26, the mean change was -4.2 vs -2.6 with gefurulimab versus placebo.", mg), ["pair-merged"]);
+  assert.deepEqual(codes("At week 26 the MG-ADL score had changed by -4.2 vs -2.6 with gefurulimab versus placebo.", mg), []);
+  assert.deepEqual(codes("MG-ADL and QMG scores changed by -4.2 vs -2.6 and -4.5 vs -2.4, respectively.", mg), []);
+  const ada = "Adalimumab (ADA)-adaz (Hyrimoz®; Sandoz, Inc.) became available in the United States in July 2023.";
+  assert.deepEqual(codes("Adalimumab became available in the United States in July 2023.", ada), ["qualifier-lost"]);
+  assert.deepEqual(codes("The adalimumab biosimilar Hyrimoz became available in the United States in July 2023.", ada), []);
   assert.deepEqual(codes("No serious adverse events occurred.", "No deaths or serious AEs occurred."), []);
   const lag = "Nivolumab, a programmed death 1-blocking antibody, plus relatlimab, a LAG-3-blocking antibody, was studied.";
   assert.deepEqual(codes("The study added a PD-1 inhibitor to chemotherapy.", lag), ["term-added"], "PD-1 vient de la source, « inhibiteur » non");
@@ -356,4 +364,19 @@ test("titre général : réécrit une fois avec le motif exact", async () => {
   const { rows } = await writeMaster(dossier, generate);
   assert.match(asked[1].prompt, /must name what this study tested/);
   assert.equal(rows.find((r) => r.slot === "title").en, "Lapachol Micelle on Skin Lesions in Mice");
+});
+
+test("retraduction : un mot médical perdu ressort, un synonyme non", async () => {
+  const { drift } = await import("../../src/genesis/science/backcheck.js");
+  const lost = (a, b) => drift(a, b).lost;
+  // Phrases réelles de Gemma 4 E4B.
+  assert.deepEqual(lost("Non-Antibiotic Approaches to Antimicrobial Resistance", "Non-antimicrobial methods to antimicrobial resistance"), ["nonantibiotic"]);
+  assert.deepEqual(lost("The most common events were upper respiratory tract infection.", "Upper respiratory tract events were the most common."), [
+    "infection",
+  ]);
+  assert.deepEqual(lost("Patients with secondary hyperparathyroidism", "Patients with secondary hyperthyroidism"), ["hyperparathyroidism"]);
+  assert.deepEqual(lost("Gastric cancer represents a primary cause of cancer mortality.", "Stomach cancer represents a major cause of cancer deaths."), []);
+  assert.deepEqual(lost("Performance in cohorts treated with natalizumab.", "Performance in natalizumab treated groups."), []);
+  assert.deepEqual(lost("Extensive automatic drug delivery was tested.", "Wide use of machines to give the drug was tried."), []);
+  assert.deepEqual(lost("The primary endpoint was not achieved.", "The main endpoint was not reached."), []);
 });

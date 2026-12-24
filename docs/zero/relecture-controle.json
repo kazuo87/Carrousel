@@ -1,0 +1,107 @@
+{
+  "objet": "Relecture phrase par phrase des 16 dossiers de contrôle, Gemma 4 E4B, règles de rédaction de la version 1163bce",
+  "relu_par": "l'IA qui a écrit le code, pas une personne du métier",
+  "critere": "le même que pour relecture-reserve.json",
+  "critiques": "nombre inventé, effet inversé, groupes échangés, citation inexistante : 0 sur 16",
+  "remarque": "43072760 et 42507440 : relus sur la première exécution. Les dossiers 42592097, 42915009, 42504259, 42648582, 42675744, 42920623 et 42504735 : relus sur la seconde, mêmes règles, faite pour essayer la retraduction. 42504735 a été bloqué par les contrôles, faute de nommer le médicament.",
+  "autres_defauts": [
+    "42790572 : titre énonçant une généralité, corrigé par une règle",
+    "42914959 : renvois [A2, A11] restés dans le texte, retirés désormais par le code"
+  ],
+  "dossiers_avec_erreur_importante": {
+    "total": 16,
+    "en": 4,
+    "fr": 4,
+    "ar": 8
+  },
+  "details": {
+    "42504645": [
+      {
+        "langues": [
+          "en",
+          "fr",
+          "ar"
+        ],
+        "erreur": "« des cohortes de trois patients » devenu « trois patients »",
+        "controle": "effectif par groupe vérifié"
+      }
+    ],
+    "42790572": [],
+    "42914959": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "hyperparathyroïdie rendue par hyperthyroïdie, une autre maladie",
+        "controle": "terme strict et retraduction"
+      }
+    ],
+    "42788817": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "« non antibiotique » rendu par « non antimicrobien »",
+        "controle": "retraduction"
+      }
+    ],
+    "42920249": [],
+    "43072760": [
+      {
+        "langues": [
+          "en",
+          "fr",
+          "ar"
+        ],
+        "erreur": "analyse d'un essai randomisé annoncée comme « étude observationnelle » : erreur de notre classement, transmise au modèle",
+        "controle": "classement corrigé, type jamais supposé"
+      }
+    ],
+    "42507440": [
+      {
+        "langues": [
+          "en",
+          "fr",
+          "ar"
+        ],
+        "erreur": "deux scores cités, chiffres du premier attribués aux deux",
+        "controle": "règle « respectivement »"
+      }
+    ],
+    "42507315": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "titre : « rémission » rendu par « objectif »",
+        "controle": "terme strict et retraduction"
+      }
+    ],
+    "42508095": [],
+    "42592097": [],
+    "42915009": [
+      {
+        "langues": [
+          "ar"
+        ],
+        "erreur": "« infection » des voies respiratoires rendue par « événements »",
+        "controle": "retraduction"
+      }
+    ],
+    "42504259": [],
+    "42648582": [],
+    "42675744": [
+      {
+        "langues": [
+          "en",
+          "fr",
+          "ar"
+        ],
+        "erreur": "« l'adalimumab est disponible depuis juillet 2023 » : il s'agit de son biosimilaire adalimumab-adaz",
+        "controle": "suffixe vérifié"
+      }
+    ],
+    "42920623": [],
+    "42504735": []
+  }
+}

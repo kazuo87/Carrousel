@@ -746,6 +746,8 @@ export const TEXTS = {
   "settings.policyCapped": ["Services payants, sous plafond", "Paid services, under caps", "خدمات مدفوعة تحت سقف"],
   "settings.localAi": ["Rédaction sur cet ordinateur", "Writing on this computer", "الكتابة على هذا الحاسوب"],
   "settings.localEnabled": ["Rédiger avec le modèle local", "Write with the local model", "الكتابة بالنموذج المحلي"],
+  "settings.backCheck": ["Relire l'arabe par retraduction à l'aveugle (environ 30 s par article)", "Proofread Arabic by blind back-translation (about 30 s per article)", "تدقيق العربية بترجمة عكسية دون رؤية الأصل (نحو 30 ثانية لكل مقال)"],
+  "review.words": ["à vérifier : {w}", "check: {w}", "للتحقق: {w}"],
   "settings.semanticCheck": ["Contrôler le sens avec un second modèle", "Check meaning with a second model", "فحص المعنى بنموذج ثانٍ"],
   "settings.localGpu": ["Utiliser la carte graphique", "Use the graphics card", "استخدام بطاقة الرسوميات"],
   "settings.pauseOnBattery": ["Attendre le secteur pour rédiger", "Wait for mains power to write", "انتظار الكهرباء للكتابة"],

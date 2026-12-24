@@ -96,7 +96,16 @@ function article(a) {
             h(
               "ul",
               {},
-              weak.slice(0, 4).map((w) => h("li", { lang: w.lang, dir: "auto" }, w.text)),
+              weak
+                .slice(0, 4)
+                .map((w) =>
+                  h(
+                    "li",
+                    { lang: w.lang, dir: "auto" },
+                    w.text,
+                    w.words ? h("p", { class: "soft small", lang: "en", dir: "ltr" }, t("review.words", { w: w.words.join(", ") })) : null,
+                  ),
+                ),
             ),
           )
         : null,

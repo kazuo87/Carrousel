@@ -79,7 +79,7 @@ for (const record of records) {
   try {
     const master = await writeMaster(dossier, generate);
     const fr = await translateRows(master.rows, "fr", dossier, generate);
-    const ar = await translateRows(fr.rows, "ar", dossier, generate);
+    const ar = await translateRows(fr.rows, "ar", dossier, generate, { backCheck: process.argv.includes("--back-check") });
     const final = ar.rows;
     if (process.argv.includes("--back")) {
       const r = await generate({
@@ -98,6 +98,7 @@ for (const record of records) {
       complete: complete(final),
       first: logs.filter((l) => l.stage === "first").length,
       dropped: logs.filter((l) => l.stage === "dropped").length,
+      doubts: final.flatMap((x) => x.doubt ?? []).length,
       codes: count(logs.flatMap((l) => l.issues.map((i) => `${l.lang}:${i.code}`))),
     });
     if (row.complete) {
