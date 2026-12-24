@@ -70,3 +70,25 @@ Cinq familles au plus, dans un ordre fixe : `#338ced`, `#e76624`, `#00a888`, `#d
 - Contraste d'au moins 4,5:1 pour les encres, mesuré sur les fonds peints.
 - Tout se fait au clavier : `Ctrl K` pour chercher, `Échap` pour fermer une fiche, flèches dans le carrousel et le graphe.
 - Pas de barre latérale de chiffres ni de tuiles bordées : chaque vue a une représentation propre à son travail.
+
+## Couvertures
+
+Calculées sur l'ordinateur par un lancer de rayons écrit pour Genesis, sans carte graphique ni service. Même étude, même image.
+
+- **Vraie molécule** quand le médicament du titre a une structure dans PubChem : atomes et liaisons exacts, en boules et bâtonnets, légende « Structure réelle de… ».
+- **Évocation** sinon : anticorps, hélices, gélules, bactéries, groupes de participants, selon le médicament étudié. Légende « Illustration conceptuelle ».
+- **Aucun texte, aucune courbe, aucune valeur** dans l'image. Les couvertures de la version 2.0 montraient des courbes de survie, des séquences et des molécules inventées : elles ont été retirées.
+
+Aucun modèle d'image n'est utilisé : le matériel de l'utilisateur n'est pas connu et le rendu calculé est exact, reproductible et sans licence à suivre.
+
+## Schémas et graphiques
+
+- « L'étude en un regard » : population, tirage au sort, groupes, critère, durée, financement. Chaque case vient d'un champ lu dans le résumé.
+- Rapports de risque et intervalles de confiance sur échelle logarithmique, avec la ligne « aucune différence ».
+- Paires de valeurs avec le nom des groupes quand le résumé le donne sans ambiguïté.
+
+Les libellés sont du texte de l'interface, dans la langue choisie, jamais des pixels.
+
+## Clair et sombre
+
+Réglages, « Apparence » : sombre, clair, ou comme Windows. En clair, chaque organisme garde son champ noir, comme vu dans l'oculaire. Contraste minimal mesuré : 5,36:1.

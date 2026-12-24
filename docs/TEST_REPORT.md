@@ -1,6 +1,46 @@
 # Essais
 
-## Résultats
+## GENESIS ZERO
+
+| Suite | Où | Résultat |
+|---|---|---|
+| Moteur, `npm test` | Windows et Linux, à chaque envoi | 190 sur 190, dont les 135 de la version 2.0 |
+| Interface, quinze vues, trois langues, quatre largeurs, clair et sombre | Chromium | réussie |
+| Même interface | **Microsoft Edge, Windows** | réussie |
+| Exécutables : portable, fichier unique, installeur, désinstallation | Windows | voir le rapport final |
+| Vrai modèle, vraies sources, exécutable distribué | Windows | voir le rapport final |
+
+### Politique « zéro dépense »
+
+| Essai | Résultat |
+|---|---|
+| Faux fournisseur facturable branché, avec clé et plafond de 100 $ | refusé avant tout appel |
+| Fournisseur à la facturation inconnue ou mal déclarée | refusé |
+| Clés payantes transmises au moteur | non retenues |
+| Hôtes d'Anthropic, d'OpenAI, inconnus, imitations, adresse non chiffrée | refusés, aucun octet parti |
+| Redirection d'une source publique vers un service payant | non suivie |
+| Jeton lors d'une redirection autorisée | ne suit pas |
+| Clé Anthropic enregistrée dans l'application Windows, politique stricte | reste au coffre, aucun appel sortant |
+| Collecte PubMed | non gênée |
+
+### Pannes
+
+| Panne | Résultat |
+|---|---|
+| Disque plein pendant le rendu | article conservé, sans couverture |
+| Disque trop petit pour un modèle | refusé avant le téléchargement |
+| Téléchargement coupé, fichier altéré | reprise ; fichier effacé |
+| Réseau coupé | l'article déjà collecté est rédigé, rien n'est inventé |
+| Moteur d'IA absent, planté, bloqué, réponse illisible ou tronquée | nouvel essai, puis fiche factuelle |
+| Carte graphique en défaut | reprise sur le processeur |
+| Batterie, mémoire, temps de calcul épuisé | attente puis reprise, sans tentative perdue |
+| Horloge reculée, veille, changement de jour | ni doublon, ni quota contourné |
+| Arrêt brutal | reprise à l'étape interrompue |
+| Étude rétractée | article retiré, réponses du modèle effacées du cache |
+
+## Version 2.0
+
+### Résultats
 
 | Suite | Où | Résultat |
 |---|---|---|
