@@ -1,18 +1,20 @@
 name: Classement réel
 
-# Compare l'ancien et le nouveau classement sur les notices PubMed du moment : seize requêtes, aucune clé.
+# Compare les moteurs de classement sur de vraies notices PubMed annotées à l'aveugle. Aucune clé.
 on:
   push:
-    branches: [genesis/windows-migration]
-    paths: ["test/e2e/real-ranking.js", ".github/workflows/classement.yml"]
+    branches: [genesis-zero]
+    paths: ["test/arena/ranking.mjs", "test/e2e/real-ranking.js", ".github/workflows/classement.yml"]
   workflow_dispatch:
+
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+  NODE_NO_WARNINGS: "1"
 
 jobs:
   classement:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    env:
-      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,4 +22,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node test/e2e/real-ranking.js 90 60
+      - run: node test/arena/ranking.mjs
+      - run: node test/e2e/real-ranking.js 180 150
+

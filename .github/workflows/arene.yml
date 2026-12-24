@@ -4,26 +4,13 @@ name: Arène
 on:
   push:
     branches: [genesis-zero]
-    paths: ["test/arena/**", ".github/workflows/arene.yml"]
+    paths: ["test/arena/bench.mjs", "test/arena/dossiers.json", ".github/workflows/arene.yml"]
 
 env:
   ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
   NODE_NO_WARNINGS: "1"
 
 jobs:
-  classement:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: node test/arena/ranking.mjs
-      - run: node test/e2e/real-ranking.js 180 150
-
   redaction:
     strategy:
       fail-fast: false
