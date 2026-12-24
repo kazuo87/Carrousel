@@ -2,7 +2,7 @@ name: Windows
 
 on:
   push:
-    branches: [genesis/windows-migration]
+    branches: [genesis/windows-migration, genesis-zero]
     paths-ignore: ["docs/**", "**.md"]
   workflow_dispatch:
 

@@ -1,0 +1,32 @@
+name: Arène
+
+# Essais de modèles locaux et du diagnostic matériel, sur un vrai Windows. Aucune clé, aucun service payant.
+on:
+  push:
+    branches: [genesis-zero]
+    paths: ["test/arena/**", ".github/workflows/arene.yml"]
+
+jobs:
+  releve:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node test/arena/probe.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Matériel
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, Architecture | Format-List
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, OSArchitecture, TotalVisibleMemorySize, FreePhysicalMemory | Format-List
+          Get-CimInstance Win32_VideoController | Select-Object Name, AdapterRAM, DriverVersion, Status | Format-List
+          Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0*" -ErrorAction SilentlyContinue | Select-Object DriverDesc, "HardwareInformation.qwMemorySize" | Format-List
+          Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" | Select-Object DeviceID, Size, FreeSpace | Format-List
+          (Get-Counter -ListSet "Energy Meter" -ErrorAction SilentlyContinue).Paths
+          powercfg /getactivescheme
+          Get-CimInstance Win32_Battery | Format-List
+          Test-Path "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
