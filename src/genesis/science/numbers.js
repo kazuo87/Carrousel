@@ -187,7 +187,9 @@ export function extractNumbers(input, lang = "en") {
     const tail = text.slice(end, end + 28);
     const lead = text.slice(Math.max(0, start - 14), start);
     const unit = UNIT_RES.find(([, u]) => u.test(tail))?.[0] ?? LEADING.find(([, u]) => u.test(lead))?.[0] ?? null;
-    out.push({ raw, value, decimals, unit, index: start });
+    // Signe : un tiret collé au nombre et précédé d'un blanc, jamais celui d'un intervalle (« 0.51-0.99 »).
+    const negative = /(?:^|[\s(\[=:;,«"'])[-−–]$/u.test(text.slice(0, start)) && !/\d\s?%?\s[-−–]$/u.test(text.slice(0, start));
+    out.push({ raw, value, decimals, unit, index: start, ...(negative ? { negative } : {}) });
   }
   // « between 10 and 20 mg », « 5–10 mg », « 84.1% and 83.6% » : l'unité vaut pour les deux bornes.
   for (let i = out.length - 2; i >= 0; i--) {

@@ -135,7 +135,8 @@ export function checkSentence({ text, lang, quotes, dossier, extra = [] }) {
     }
   for (const n of extractNumbers(text, lang)) {
     const status = index.lookup(n);
-    const trivial = !n.unit && n.decimals === 0 && n.value <= 10;
+    // « 06 » n'est pas un petit nombre anodin : c'est « 0,6 » qui a perdu sa virgule.
+    const trivial = !n.unit && n.decimals === 0 && n.value <= 10 && !/^0\d/.test(n.raw);
     const value = n.unit ? `${n.raw} ${n.unit}` : n.raw;
     if (status === "unit") issues.push({ severity: "critical", code: "unit-mismatch", value });
     else if (status === "bare") issues.push({ severity: "major", code: "unit-missing", value });
@@ -175,6 +176,14 @@ export function checkSentence({ text, lang, quotes, dossier, extra = [] }) {
     .map((x) => polarity(x, "en"))
     .reduce((a, b) => ({ none: a.none || b.none, up: a.up || b.up, down: a.down || b.down }), { none: false, up: false, down: false });
   const s = polarity(text, lang);
+  // −0,02 devenu 0,02 inverse un résultat. « Une baisse de 1,4 » pour « −1.4 » reste juste : le mot porte le signe.
+  for (const n of extractNumbers(text, lang)) {
+    const same = index.items.filter((x) => x.value === n.value);
+    if (!same.length) continue;
+    const lost = !n.negative && same.every((x) => x.negative) && !s.down;
+    const added = n.negative && same.every((x) => !x.negative) && !q.down;
+    if (lost || added) issues.push({ severity: "critical", code: "sign-changed", value: n.raw });
+  }
   if (q.none && !q.up && !q.down && !s.none && (s.up || s.down)) issues.push({ severity: "critical", code: "null-as-effect" });
   else if (!q.none && ((q.up && !q.down && s.down && !s.up) || (q.down && !q.up && s.up && !s.down)))
     issues.push({ severity: "critical", code: "direction-reversed" });

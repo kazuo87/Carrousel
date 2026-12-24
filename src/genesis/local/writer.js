@@ -214,6 +214,7 @@ export function repairRequest(items, dossier, lang) {
       "group-added": `the cited evidence says nothing about ${i.value}`,
       "term-added": `"${i.value}" is not what the evidence says`,
       "mixed-script": `"${i.value}" mixes two alphabets`,
+      "sign-changed": `the sign of ${i.value} is wrong: keep the minus sign of the evidence`,
       "term-lost": `write ${i.value}`,
       "number-in-words": `write the number with digits instead of "${i.value}"`,
       "wrong-language": `not written in ${LANGUAGE[lang]}`,
