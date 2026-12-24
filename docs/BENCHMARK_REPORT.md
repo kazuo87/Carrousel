@@ -67,7 +67,46 @@ Les trois premiers essais ont servi à durcir les contrôles, les chiffres ne so
 | « donezépile », « الدوميبتين » pour le donépézil | nom du médicament vérifié, écriture internationale rétablie |
 | phrase restée en anglais, ou recopiée du résumé | langue et copie mesurées |
 
-<!-- RESERVE -->
+### Première mesure sur des dossiers neufs
+
+24 dossiers étaient réservés. L'un figure deux fois et un autre avait servi au réglage : restent **22 études jamais vues**. Intervalles à 95 % entre parenthèses.
+
+| | Gemma 4 E4B | Gemma 4 E2B |
+|---|---|---|
+| Articles complets | 22 sur 22 (85 à 100 %) | 21 sur 22 (78 à 99 %) |
+| Passés par tous les contrôles automatiques | 21 sur 22 (78 à 99 %) | 20 sur 22 (72 à 97 %) |
+| Durée médiane d'un article | 222 s | 117 s |
+| Durée au 95e centile | 427 s | 198 s |
+| Vitesse d'écriture | 8 jetons par seconde | 17 jetons par seconde |
+| Mémoire au plus | 5,5 Go | 2,8 Go |
+| Appels payants | 0 | 0 |
+
+### Relecture : ce que les contrôles n'ont pas vu
+
+J'ai relu les 22 articles de Gemma 4 E4B phrase par phrase, dans les trois langues, face aux preuves. Une « erreur importante » trompe le lecteur sur un fait ou un terme clé.
+
+| | Dossiers avec au moins une erreur importante |
+|---|---|
+| Anglais | **6 sur 22** (13 à 48 %) |
+| Français | **7 sur 22** (16 à 53 %) |
+| Arabe | **15 sur 22** (47 à 84 %) |
+| Nombre inventé, effet inversé, groupes échangés, citation inexistante | 0 sur 22 (0 à 15 %) |
+
+« Passé par tous les contrôles » ne veut donc pas dire « juste ». Exemples :
+
+- un anti-LAG-3 présenté comme un inhibiteur de PD-1/L1 ;
+- « au moins 10 paquets-années » devenu « 10 » ;
+- « aucun effet indésirable **lié au produit** » devenu « aucun effet indésirable » ;
+- « significativement » écrit sans test statistique dans la source ;
+- en arabe, « non épidermoïde » rendu par « non toxique », et « significativement » par « beaucoup ».
+
+La liste complète, dossier par dossier, est dans [zero/relecture-reserve.json](zero/relecture-reserve.json).
+
+### Corrections, puis nouveau lot
+
+Chaque faute a donné une règle ou un terme imposé, et un essai permanent. Rejouées sur les 1 884 phrases déjà produites, les règles nouvelles repèrent les 4 fautes de sens connues en anglais **sans aucune fausse alerte**, et corrigent 11 « significatif » abusifs. Une faute reste sans parade : l'hypertension de l'œil rendue en arabe par l'hypertension artérielle.
+
+<!-- CONTROLE -->
 
 ## 3. Contrôles automatiques
 
@@ -84,6 +123,16 @@ Ces fautes ont été fabriquées par la personne qui a écrit les contrôles. El
 
 Qwen 3 Embedding 0.6B compare chaque phrase à sa preuve, puis chaque traduction à la phrase d'origine. Essai : la bonne preuve face à toutes les autres preuves **de la même étude**.
 
-<!-- SENS -->
+Mesure sur les 24 dossiers réservés, seuils fixés avant sur les dossiers de réglage :
+
+| Comparaison | Phrases justes signalées à tort | Paires fausses repérées |
+|---|---|---|
+| Preuve et phrase anglaise | 0 sur 196 | 725 sur 1 738 |
+| Preuve et phrase française | 2 sur 196 | 866 sur 1 738 |
+| Preuve et phrase arabe | 1 sur 196 | 858 sur 1 738 |
+| Anglais et français | 5 sur 196 | 1 429 sur 1 494 |
+| Anglais et arabe | 0 sur 196 | 1 077 sur 1 494 |
+
+Il retrouve bien une phrase traduite au mauvais endroit. Il manque la moitié des phrases appuyées sur une mauvaise preuve de la même étude. Il n'a signalé aucune des erreurs importantes de l'anglais, et une au plus en arabe : ce contrôle compare des sujets, pas des mots.
 
 Il ne voit pas une négation ajoutée ni un mot précis mal traduit : les règles s'en chargent.
