@@ -3,7 +3,12 @@
  * preuve qu'elle invoque. Les règles voient les nombres et les groupes ; ceci voit une phrase qui parle d'autre chose.
  * Les seuils viennent du banc d'essai (docs/BENCHMARK_REPORT.md) ; ils ne s'ajustent jamais tout seuls.
  */
-export const THRESHOLDS = { evidence: 0.45, crossLanguage: 0.55 };
+export const THRESHOLDS = Object.freeze({
+  /** Phrase face à la preuve qu'elle invoque. Le français et l'arabe s'éloignent naturellement de l'anglais. */
+  evidence: Object.freeze({ en: 0.5, fr: 0.4, ar: 0.4 }),
+  /** Traduction face à la phrase maître : c'est le contrôle le plus sélectif. */
+  crossLanguage: Object.freeze({ fr: 0.65, ar: 0.5 }),
+});
 
 const dot = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0);
 
@@ -24,6 +29,6 @@ export async function semanticCheck({ rows, languages, dossier, embed, threshold
     const cross = lang === "en" || !master ? null : dot(vectors[index], vectors[master.index]);
     return { slot: row.slot, lang, refs: row.refs, text: row[lang], evidence: round(evidence), cross: cross === null ? null : round(cross) };
   });
-  return { scores, weak: scores.filter((s) => s.evidence < thresholds.evidence || (s.cross !== null && s.cross < thresholds.crossLanguage)) };
+  return { scores, weak: scores.filter((s) => s.evidence < thresholds.evidence[s.lang] || (s.cross !== null && s.cross < thresholds.crossLanguage[s.lang])) };
 }
 const round = (n) => Math.round(n * 1000) / 1000;
