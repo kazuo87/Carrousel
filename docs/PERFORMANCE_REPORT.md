@@ -2,7 +2,7 @@
 
 ## GENESIS ZERO
 
-Rédaction locale : voir [BENCHMARK_REPORT](BENCHMARK_REPORT.md). Sur une machine sans carte graphique, à 2 cœurs, compter 2 à 7 minutes par article selon le modèle.
+Rédaction locale : voir [BENCHMARK_REPORT](BENCHMARK_REPORT.md). Sur une machine sans carte graphique, à 2 cœurs, compter 2 à 7 minutes par article selon le modèle et la machine ; jusqu'à 14 minutes ont été vues. L'arabe retraduit ajoute environ une minute sur une machine lente.
 
 | | |
 |---|---|

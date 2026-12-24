@@ -18,7 +18,8 @@ Le seuil « aucune erreur critique » de la consigne est tenu si l'on parle de c
 | Classement au moins égal à l'ancien | **oui**, sur un lot neuf | 0,83 contre 0,68 |
 | Missions sans famine | **oui**, corrigé | essai dédié ; les huit civilisations travaillent dans l'exécutable |
 | Mode dégradé honnête | **oui** | fiche factuelle annoncée comme telle |
-| Windows : installeur, portable, fichier unique | **oui**, non signés | recette à chaque envoi |
+| Windows : installeur, portable, fichier unique | **oui**, non signés | recette complète à chaque envoi, installation et désinstallation comprises |
+| Sauvegarde fiable | **oui**, corrigée | 360 réussites sur 360 pendant que le moteur écrit ; 15 échecs sur 21 avant |
 
 ## Zero Cost Challenge
 
@@ -37,11 +38,27 @@ Sur l'application compilée, dans une machine Windows louée par GitHub (2 cœur
 | Pannes provoquées | aucune | moteur d'IA tué en pleine rédaction ; application tuée puis relancée |
 | Reprise | sans objet | oui, dans les deux cas |
 
-Un article demande environ quatre minutes : article maître 82 s, français 59 s, arabe 61 s, contrôle du sens 11 s, couverture 5 s. Énergie **estimée** : 22 Wh pour les vingt articles, soit environ 1,1 Wh chacun. Le registre complet est dans [zero/ZERO_COST_LEDGER.csv](zero/ZERO_COST_LEDGER.csv).
+Un article demande environ quatre minutes : article maître 82 s, français 59 s, arabe 61 s, contrôle du sens 11 s, couverture 5 s. Énergie **estimée** : 22 Wh pour les vingt articles, soit environ 1,1 Wh chacun. 
 
 Ces deux défis ont tourné sur la version `0067845`, antérieure aux dernières corrections.
 
-<!-- DEFI_FINAL -->
+### Sur la version livrée
+
+Code `db4faa9`, retraduction de l'arabe active, dix cycles, mêmes pannes :
+
+| | |
+|---|---|
+| Articles | 9 : 6 prêts à relire, 3 retenus pour un doute |
+| Cycle sans article | 1, voulu : trois rédactions étaient déjà en file, l'application a seulement collecté |
+| Reprise après arrêt du moteur d'IA, puis de l'application | oui, dans les deux cas |
+| Doublons, publications sans accord, échecs d'enregistrement | 0, 0, 0 |
+| Appels payants, dépense d'API | 0, 0 $ |
+| Durée d'un article | environ 7 minutes sur cette machine : rédaction 134 s, français 89 s, arabe 101 s et retraduction 69 s, contrôle du sens 17 s, couverture 9 s |
+| Énergie estimée | 17,9 Wh, soit environ 2 Wh par article |
+
+Registre complet, opération par opération : [zero/ZERO_COST_LEDGER.csv](zero/ZERO_COST_LEDGER.csv) et `.json`.
+
+Ce défi a servi : une première exécution avait perdu un article, parce que deux sujets avaient retenu la même étude pendant sa rédaction. Le défaut est corrigé et a son essai.
 
 ## Coût réel
 
