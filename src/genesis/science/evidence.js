@@ -37,7 +37,7 @@ const ADVICE = {
   en: /\b(?:you should|you must|ask your doctor|stop taking|take this)\b/i,
   ar: /(?:يجب عليك|ينبغي لك|اسأل طبيبك|توقف عن تناول)/u,
 };
-const NULL_RESULT =
+export const NULL_RESULT =
   /\b(?:did not (?:significantly )?(?:improve|reduce|differ|meet|increase|prolong)|no (?:significant|statistically significant) (?:difference|improvement|effect|benefit)|failed to|was not (?:superior|non-?inferior|significant)|not significantly different)\b/i;
 
 /** Affirmations de la représentation canonique confrontées au texte source. */

@@ -289,3 +289,21 @@ test("hors ligne : un article déjà collecté est rédigé, rien n'est inventé
   assert.equal(a.mode, "local");
   assert.equal(w.g.governor.summary().paidCalls, 0);
 });
+
+test("résultat nul : la fiche factuelle le dit dans les trois langues et n'est pas bloquée", async () => {
+  const { buildDossier } = await import("../../src/genesis/science/dossier.js");
+  const { factSheet } = await import("../../src/genesis/science/factsheet.js");
+  const { verifyArticle } = await import("../../src/genesis/science/evidence.js");
+  const { classifyStudy } = await import("../../src/genesis/science/study.js");
+  const { TOPICS } = await import("../../src/topics.js");
+  const { recordByPmid } = await import("../helpers.js");
+  const text =
+    "Patients were randomized to nimotuzumab or placebo with chemoradiotherapy. Median progression-free survival was 50.6 months versus 51.0 months. Nimotuzumab did not improve progression-free survival. Adverse events were similar.";
+  const record = { ...recordByPmid("40000004"), title: "Nimotuzumab in cervical carcinoma", abstract: text, abstractSections: [{ label: "", text }] };
+  const d = buildDossier(record);
+  const content = Object.fromEntries(["fr", "en", "ar"].map((l) => [l, factSheet(d, TOPICS[0], l)]));
+  assert.match(content.fr.sections[1].content, /absence de différence|non atteint/);
+  assert.match(content.en.sections[1].content, /no difference/);
+  const v = verifyArticle({ record, canonical: {}, content, study: classifyStudy(record), claims: [], drugs: [], retraction: "none" });
+  assert.notEqual(v.verdict, "blocked", JSON.stringify(v.issues));
+});

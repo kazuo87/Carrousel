@@ -1,3 +1,5 @@
+import { NULL_RESULT } from "./evidence.js";
+
 /**
  * Fiche factuelle trilingue, composée par règles à partir du dossier de preuves. C'est le mode sans modèle : aucune
  * phrase du résumé n'y est présentée comme une rédaction, et chaque valeur vient d'un champ vérifiable.
@@ -57,6 +59,11 @@ const T = {
   population: ["Population, dans les termes des auteurs : « {x} ».", "Population, in the authors' words: “{x}”.", "الفئة المدروسة بعبارة المؤلفين: «{x}»."],
   duration: ["Durée indiquée : {x}.", "Reported duration: {x}.", "المدة المذكورة: {x}."],
   registered: ["Enregistrement : {x}.", "Registration: {x}.", "رقم التسجيل: {x}."],
+  nullResult: [
+    "Les auteurs rapportent aussi une absence de différence ou un critère non atteint : preuve {x}.",
+    "The authors also report no difference or an endpoint not met: evidence {x}.",
+    "يذكر المؤلفون أيضًا عدم وجود فرق أو عدم بلوغ معيار: الدليل {x}.",
+  ],
   noResults: [
     "Le résumé ne donne aucune comparaison chiffrée exploitable par règles.",
     "The abstract gives no numerical comparison that rules can extract.",
@@ -255,6 +262,8 @@ export function factSheet(d, topic, lang) {
   if (d.study.registration.length) design.push(t(T.registered, { x: d.study.registration.join(", ") }));
   const lines = d.results.slice(0, 5).map((r) => ({ line: resultLine(r, d, lang, t), ref: r.assertion }));
   const results = lines.length ? lines.map((l) => `${l.line}${l.ref ? ` ${t(T.see, { x: l.ref })}` : ""}`).join("\n") : t(T.noResults);
+  // Un résultat nul n'est jamais passé sous silence, même s'il ne se réduit pas à une paire de chiffres.
+  const nulls = d.assertions.filter((a) => NULL_RESULT.test(a.quote)).map((a) => a.id);
   const { sentences, imageAlt } = limitationNotes(d, lang);
   const money = d.funding ? t(T.funded, { x: d.funding.slice(0, 4).join(" ; ") }) : t(T.notDeclared);
   return {
@@ -263,7 +272,7 @@ export function factSheet(d, topic, lang) {
     summary: studyLine(d, lang),
     sections: [
       { heading: t(T.heading.design), content: design.join("\n") },
-      { heading: t(T.heading.results), content: results },
+      { heading: t(T.heading.results), content: nulls.length ? `${results}\n${t(T.nullResult, { x: nulls.slice(0, 3).join(", ") })}` : results },
       { heading: t(T.heading.limits), content: sentences.join(" ") },
       { heading: t(T.heading.funding), content: money },
     ],
