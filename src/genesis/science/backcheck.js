@@ -21,7 +21,7 @@ const MEDICAL = new RegExp(
 );
 const SAME = [
   ["cohort", "group"],
-  ["dialysis", "hemodialysis", "haemodialysis"],
+  ["dialysis", "hemodialysis", "haemodialysis", "washing"],
   ["dose", "dosing", "dosage"],
   ["myeloid", "marrow"],
   ["bleeding", "hemorrhage", "haemorrhage"],

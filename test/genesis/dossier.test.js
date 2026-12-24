@@ -308,7 +308,10 @@ test("nuances : borne, qualificatif, classe, superlatif et test statistique gard
 test("titre et renvois : un titre dit ce qui a été testé, aucun numéro de preuve ne reste dans le texte", async () => {
   const { cleanSentence } = await import("../../src/genesis/local/writer.js");
   assert.equal(cleanSentence("Hypocalcemia was more frequent. [A2, A11]"), "Hypocalcemia was more frequent.");
-  assert.equal(cleanSentence("In group [A] doses varied"), "In group [A] doses varied");
+  assert.equal(cleanSentence("Mortality was evaluated with Cox regression. (refs: [A4])"), "Mortality was evaluated with Cox regression.");
+  assert.equal(cleanSentence("Patients were followed for 18 months (refs: A6, A7)."), "Patients were followed for 18 months.");
+  assert.equal(cleanSentence("Glucagon was high. (refs:)"), "Glucagon was high.");
+  assert.equal(cleanSentence("In group [A] doses varied (A 5 mg dose, n = 12)."), "In group [A] doses varied (A 5 mg dose, n = 12).");
 });
 
 test("symboles : une notation de formule devient le signe lui-même, un montant n'est pas une formule", async () => {
@@ -332,6 +335,8 @@ test("terminologie : fautes relevées sur de vrais dossiers, dans les deux langu
   assert.ok(bad("patients atteints d'ICFEr", "fr", "patients with HFmrEF").includes("term-added"));
   assert.ok(bad("un IC supérieur à 95 % de 0,47", "fr", "an upper 95% CI of 0.47").includes("term-lost"));
   assert.ok(bad("تأثيرات جانبية", "ar", "bystander effects").includes("term-lost"), "« effets secondaires » pour « effets sur les cellules voisines »");
+  assert.ok(bad("Lidocaine المخفف", "ar", "buffered lidocaine").includes("term-lost"), "« dilué » pour « tamponné »");
+  assert.ok(bad("Pour les DVT de niveau 1", "fr", "For tier 1 RTDs").includes("term-added"), "une thrombose à la place d'un diagnostic respiratoire");
   // Moment et valeur : deux sens de « baseline ».
   assert.ok(bad("administrés à la valeur de base et à 6 mois", "fr", "administered at baseline and at 6 months").includes("term-lost"));
   assert.deepEqual(bad("administrés au début de l'étude et à 6 mois", "fr", "administered at baseline and at 6 months"), []);

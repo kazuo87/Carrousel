@@ -240,6 +240,16 @@ export const GLOSSARY = [
   E(/\bnotabl[ey]\b/i, "notable", /./u, "ملحوظ", /./u),
   E(/\bmarkedly\b/i, "nettement", /./u, "بشكل ملحوظ", /./u),
   E(/\btrend(?:s|ed|ing)?\b/i, "tendance", /./u, "اتجاه", /./u),
+  E(/(?<!un)\bbuffered\b/i, "tamponné", /tamponn/iu, "المنظَّم الحموضة (buffered)", /منظ[َّ]*م|دارئ|معاير|buffered/iu, true),
+  E(
+    /\bwash-?out\b/i,
+    "période d'élimination (washout)",
+    /élimination|wash-?out|sans traitement/iu,
+    "فترة غسل الدواء (washout)",
+    /غسل|غسيل|تخلّ?ص|washout/iu,
+    true,
+  ),
+  E(/\bmaintenance ha?emodialysis\b/i, "hémodialyse chronique", /hémodialyse/iu, "غسيل الكلى المزمن", /غسيل|ديال|تنقية/u, true),
 ];
 const EXCLUSIVE = [
   ["mouse", { en: /\b(?:mouse|mice|murine)\b/i, fr: /\bsouris\b/iu, ar: /فئران|الفأر/u }],
@@ -259,6 +269,7 @@ const EXCLUSIVE = [
   ["HFrEF", { en: /\bHFrEF\b|(?<!mildly )reduced ejection/i, fr: /\bICFEr\b/u, ar: /(?!)/u }],
   ["ARB", { en: /angiotensin|\bARBs?\b|\bARA\b/i, fr: /\bARA(?:[ -]?II)?\b/u, ar: /(?!)/u }],
   ["double-blind", { en: /double-?blind|double-?mask/i, fr: /double (?:aveugle|insu)/iu, ar: /(?:مزدوج|ثنائي)(?:ة|تا|تان)? (?:ال)?تعمية/u }],
+  ["thrombosis", { en: /thromb|\bDVT\b/i, fr: /\b(?:DVT|TVP)\b/u, ar: /(?!)/u }],
   ["severe", { en: /\bsever|\bserious|\bheav/i, fr: /\bsévères?\b/iu, ar: /(?!)/u }],
   ["diet", { en: /\bdiet|\bfood|nutrition|\bscheme|\bplan\b/i, fr: /\brégimes?\b/iu, ar: /حمية/u }],
   ["placebo", { en: /\bplacebo\b/i, fr: /\bplacebo\b/iu, ar: /وهمي/u }],

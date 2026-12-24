@@ -122,11 +122,13 @@ export function dedupe(rows) {
 }
 
 /** Chiffres, symboles, espaces et renvois « [A2, A11] » : corrigés par le code, à la première écriture comme à la reprise. */
-export const cleanSentence = (t) =>
-  wordsToDigits(plainSymbols(t))
-    .replace(/\s+/g, " ")
-    .replace(/\s*[[(]A\d+(?:, ?A\d+)*[\])]/g, "")
-    .trim();
+const REF = "\\[?A\\d+\\]?(?:\\s*(?:,|;|and|-|–)\\s*\\[?A\\d+\\]?)*";
+/* « [A2, A11] », « (A3) », « (refs: [A1]) », « (refs:) ». */
+const REFERENCES = new RegExp(`\\s*(?:[[(]\\s*(?:refs?|references?|evidence|sources?)\\s*:?\\s*(?:${REF})?\\s*[\\])]|[[(]\\s*${REF}\\s*[\\])])`, "gi");
+export const cleanSentence = (t) => {
+  const out = wordsToDigits(plainSymbols(t)).replace(REFERENCES, "").replace(/\s+/g, " ").trim();
+  return out.replace(/\s+([.,;])/g, "$1").replace(/\.{2}$/, ".");
+};
 
 /** Phrase qui parle du travail du modèle, pas de l'étude : « No specific results were presented in the provided evidence. » */
 const EMPTY =
