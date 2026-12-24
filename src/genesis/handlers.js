@@ -158,7 +158,9 @@ export const MISSION_TYPES = [
         .candidates(topicId)
         .map((c) => c.pmid)
         .filter((id) => !pmids.includes(id));
-      const records = [...pmids, ...pool].map((id) => ctx.archive.publication(id)?.record).filter((r) => r && !ctx.archive.isKnown(r));
+      const records = [...pmids, ...pool]
+        .map((id) => ctx.archive.publication(id)?.record)
+        .filter((r) => r && !ctx.archive.isKnown(r) && !ctx.archive.beingWritten(r.pmid));
       const params = ctx.strategies.active()?.params ?? {};
       ctx.stash.ranked = rankAll(records, ctx.topic(), {
         ...params,
@@ -222,7 +224,7 @@ export const MISSION_TYPES = [
       for (const pmid of ctx.inputs.shortlist) {
         const pub = ctx.archive.publication(pmid);
         if (!pub) continue;
-        if (!ctx.inputs.commissioned && ctx.archive.isKnown(pub.record)) {
+        if (ctx.archive.beingWritten(pmid) || (!ctx.inputs.commissioned && ctx.archive.isKnown(pub.record))) {
           checks.push({ pmid, status: "already-used", sources: [] });
           continue;
         }
@@ -666,6 +668,8 @@ export const MISSION_TYPES = [
     deadlineMs: 15_000,
     objective: (i) => `Statuer sur la publication de PMID ${i.pmid}`,
     async run(ctx) {
+      // Deux rédactions de la même étude se sont croisées : la première enregistrée reste, la seconde s'arrête là.
+      if (ctx.archive.article(`pmid-${ctx.inputs.pmid}`)) return { articleId: `pmid-${ctx.inputs.pmid}`, status: "duplicate" };
       const { topicId, pmid } = ctx.inputs;
       const verification = ctx.resultOf(ctx.inputs.verification ?? ctx.inputs.draft);
       const review = ctx.inputs.review ? ctx.resultOf(ctx.inputs.review) : null;
@@ -703,8 +707,14 @@ export const MISSION_TYPES = [
       });
       return { articleId: `pmid-${pmid}`, status, verdict, gate, issues: issues.length };
     },
-    validate: [{ name: "source-identified", check: (_r, ctx) => Boolean(ctx.stash.article.source.pmid && ctx.stash.article.source.url) }],
+    validate: [
+      { name: "source-identified", check: (r, ctx) => r.status === "duplicate" || Boolean(ctx.stash.article.source.pmid && ctx.stash.article.source.url) },
+    ],
     commit(ctx, r) {
+      if (r.status === "duplicate") {
+        ctx.decide({ kind: "publication", subject: ctx.inputs.pmid, topicId: ctx.inputs.topicId, outcome: "duplicate", reasons: { articleId: r.articleId } });
+        return;
+      }
       if (r.status === "published" && ctx.archive.publishedToday(ctx.inputs.topicId) >= ctx.settings.get("maxPerTopicPerDay"))
         throw new PauseSignal("quota", "quota du jour atteint pour ce sujet");
       const claims = ctx.inputs.from
@@ -727,7 +737,7 @@ export const MISSION_TYPES = [
         gate: r.gate,
       });
     },
-    next: (ctx) => [{ type: "mnemosyne.index", inputs: studyInputs(ctx) }],
+    next: (ctx, r) => (r.status === "duplicate" ? [] : [{ type: "mnemosyne.index", inputs: studyInputs(ctx) }]),
   },
   {
     type: "mnemosyne.index",

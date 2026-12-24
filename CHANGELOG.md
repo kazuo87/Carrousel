@@ -25,6 +25,7 @@
 - Le type d'une étude n'est plus supposé : s'il n'est pas indiqué, il est « non établi ».
 - L'inventaire du matériel garde ce qu'il a déjà mesuré quand l'ordinateur est occupé.
 - Une couverture ne montre plus la molécule d'un comparateur.
+- Une étude retenue par deux sujets pouvait être rédigée deux fois sur un ordinateur lent, et la seconde version perdue.
 - La sauvegarde pouvait échouer si le moteur écrivait au même instant (défaut présent en 2.0). Elle est relue avant de remplacer la précédente.
 
 ### Limite connue

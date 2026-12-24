@@ -91,6 +91,22 @@ export class Archive {
     );
   }
 
+  /**
+   * Étude dont la rédaction est en cours, tous sujets confondus. Sur un ordinateur lent, elle dure plus d'un cycle : sans
+   * ce contrôle, un second sujet choisissait la même étude et la rédigeait pour rien.
+   */
+  beingWritten(pmid) {
+    return Boolean(
+      this.db.get(
+        `SELECT 1 ok FROM missions WHERE state IN ('QUEUED','RUNNING','VALIDATING','RETRYING','PAUSED')
+         AND type IN ('veritas.dossier','veritas.fidelity','veritas.semantic','veritas.claims','veritas.verify','veritas.review','visualis.illustrate','council.publish')
+           AND json_extract(inputs, '$.pmid') = ?1
+         OR state IN ('QUEUED','RUNNING','VALIDATING','RETRYING','PAUSED') AND type LIKE 'scriptoria.%' AND json_extract(inputs, '$.pmid') = ?1 LIMIT 1`,
+        String(pmid),
+      ),
+    );
+  }
+
   markSeen(record) {
     const at = this.now().toISOString();
     for (const [kind, value] of [

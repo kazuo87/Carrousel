@@ -4,7 +4,7 @@
 
 | Suite | Où | Résultat |
 |---|---|---|
-| Moteur, `npm test` | Windows et Linux, à chaque envoi | 204 sur 204 |
+| Moteur, `npm test` | Windows et Linux, à chaque envoi | 205 sur 205 |
 | Interface, quinze vues, trois langues, quatre largeurs, clair et sombre | Chromium | réussie |
 | Même interface | **Microsoft Edge, Windows** | réussie |
 | Exécutables : portable, fichier unique, installeur, désinstallation | Windows | voir le rapport final |
@@ -40,6 +40,7 @@ Les 135 essais de la version 2.0 sont tous conservés. Ils tournent dans le mode
 | Batterie, mémoire, temps de calcul épuisé | attente puis reprise, sans tentative perdue |
 | Horloge reculée, veille, changement de jour | ni doublon, ni quota contourné |
 | Arrêt brutal | reprise à l'étape interrompue |
+| Rédaction plus longue qu'un cycle, même étude retenue par deux sujets | une seule rédaction (défaut trouvé par le défi de dix cycles, corrigé) |
 | Sauvegarde pendant que le moteur écrit | 15 échecs sur 21 avant correction, 0 sur 360 après ; la copie est relue avant de remplacer l'ancienne |
 | Étude rétractée | article retiré, réponses du modèle effacées du cache |
 

@@ -1,4 +1,4 @@
-# Dix cycles avec pannes faits sur 41c1e1a ; trois cycles pour confirmer les dernières corrections de texte.
+# Défi de la version livrée : dix cycles, moteur d'IA tué, application tuée.
 name: Défi zéro coût
 
 # L'exécutable compilé, un vrai modèle local et de vraies sources, à la cadence réelle. Aucune clé, aucun service payant.
@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nom: "3 cycles", cycles: 3, options: "" }
+          - { nom: "10 cycles et pannes", cycles: 10, options: "--faults" }
     name: ${{ matrix.nom }}
     runs-on: windows-latest
     timeout-minutes: 180

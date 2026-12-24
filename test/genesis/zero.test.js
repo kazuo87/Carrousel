@@ -378,3 +378,35 @@ test("arabe relu par retraduction : corrigé si possible, sinon montré au lecte
   assert.ok(stubborn.a.weak.length >= 1 && stubborn.a.weak[0].lang === "ar" && stubborn.a.weak[0].words.length >= 1, JSON.stringify(stubborn.a.weak));
   assert.equal((await run({ mislead }, { backCheck: false })).back, 0);
 });
+
+test("rédaction plus longue qu'un cycle : une étude retenue par deux sujets n'est rédigée qu'une fois", async () => {
+  const local = new FakeLocal();
+  let release;
+  const gate = new Promise((r) => (release = r));
+  const generate = local.generate.bind(local);
+  local.generate = async (request) => {
+    await gate;
+    return generate(request);
+  };
+  const w = await openWorld({ local, settings: { ...ZERO, onlineEnrichment: false } });
+  const { g } = w;
+  const until = async (test) => {
+    for (let k = 0; k < 300 && !test(); k++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(test());
+  };
+  const written = () => g.db.all("SELECT json_extract(inputs, '$.pmid') pmid FROM missions WHERE type = 'veritas.dossier'").map((r) => r.pmid);
+  g.engine.start();
+  g.tick();
+  await until(() => g.db.get("SELECT 1 ok FROM missions WHERE type = 'scriptoria.master' AND state = 'RUNNING'"));
+  const [busy] = written();
+  const other = g.db.get("SELECT pmid FROM publications WHERE pmid <> ? AND retraction = 'none' LIMIT 1", busy).pmid;
+  // Un second sujet a classé la même étude en tête pendant que la première rédaction dure.
+  g.engine.create({ type: "veritas.screen", inputs: { topicId: "biologiques", tried: [], shortlist: [busy, other] } });
+  await until(() => written().length === 2);
+  assert.deepEqual(written().sort(), [busy, other].sort());
+  // Même si deux rédactions se croisaient, la seconde s'arrête sans erreur ni article en double.
+  g.engine.create({ type: "council.publish", inputs: { topicId: "biologiques", pmid: busy } });
+  release();
+  assert.ok(await g.engine.idle());
+  assert.equal(g.db.get("SELECT count(*) n FROM articles WHERE pmid = ?", busy).n, 1);
+});
