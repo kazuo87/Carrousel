@@ -7,8 +7,9 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
-import { POWERSHELL } from "../resources.js";
+import path from "node:path";
 
+const TASKLIST = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tasklist.exe");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const freePort = () =>
   new Promise((resolve, reject) => {
@@ -199,16 +200,15 @@ export class LlamaServer {
       }
     }
     if (process.platform !== "win32") return { ramMb: null, cpuMs: null };
+    // tasklist répond en une fraction de seconde ; démarrer PowerShell à chaque phrase ralentissait la rédaction.
     const out = await new Promise((resolve) =>
-      execFile(
-        POWERSHELL,
-        ["-NoProfile", "-NonInteractive", "-Command", `$p=Get-Process -Id ${pid}; "$([long]$p.WorkingSet64);$([long]$p.TotalProcessorTime.TotalMilliseconds)"`],
-        { timeout: 10_000, windowsHide: true },
-        (e, so) => resolve(e ? "" : String(so)),
-      ),
+      execFile(TASKLIST, ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH", "/V"], { timeout: 15_000, windowsHide: true }, (e, so) => resolve(e ? "" : String(so))),
     );
-    const [ram, cpu] = out.trim().split(";").map(Number);
-    return { ramMb: ram > 0 ? ram / 1048576 : null, cpuMs: Number.isFinite(cpu) ? cpu : null };
+    const cells = out.trim().replace(/^"|"$/g, "").split('","');
+    // Mémoire en Ko, écrite selon la langue de Windows (« 2 345 678 Ko ») ; temps processeur en h:mm:ss.
+    const ram = Number(cells[4]?.replace(/\D/g, ""));
+    const time = cells[7]?.match(/(\d+):(\d\d):(\d\d)/);
+    return { ramMb: ram > 0 ? ram / 1024 : null, cpuMs: time ? (Number(time[1]) * 3600 + Number(time[2]) * 60 + Number(time[3])) * 1000 : null };
   }
 
   async stop() {

@@ -78,7 +78,12 @@ try {
   await app.page.waitForSelector(".genesis h1", { timeout: 30_000 });
   await request("POST", "/api/resources/scan");
   for (const id of MODELS) await install(id);
-  const beforeRun = await get("/api/economy");
+  let beforeRun = await get("/api/economy");
+  for (let i = 0; i < 40 && !beforeRun.resources; i++) {
+    await sleep(2000);
+    beforeRun = await get("/api/economy");
+  }
+  report.resources = beforeRun.resources;
   say("ordinateur", beforeRun.resources);
   const begin = Date.now();
   const total = cycles * minutes * 60_000;

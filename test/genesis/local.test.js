@@ -143,3 +143,27 @@ test("contrats : un fournisseur incomplet ou muet sur sa facturation est refusé
   assert.throws(() => checkProvider("visual", { id: "x", billing: "none" }), /paint/);
   assert.throws(() => checkProvider("text", { id: "x", billing: "gratuit", generate() {} }), /billing/);
 });
+
+test("mesures réelles : mémoire et processeur du moteur, inventaire de l'ordinateur, même avec un PATH réduit", async () => {
+  const { s, close } = await server("normal", { gpu: false });
+  await ask(s);
+  const path0 = process.env.PATH;
+  if (process.platform === "win32") process.env.PATH = `${process.env.SystemRoot}\\System32;${process.env.SystemRoot}`;
+  try {
+    const u = await s.usage();
+    assert.ok(u.ramMb > 5, `mémoire non lue : ${JSON.stringify(u)}`);
+    assert.ok(Number.isFinite(u.cpuMs), `temps processeur non lu : ${JSON.stringify(u)}`);
+    const { scanResources } = await import("../../src/genesis/resources.js");
+    const r = await scanResources({ dataDir: "." });
+    assert.ok(r.ram.totalMb > 500 && r.cpu.threads > 0 && r.disk.freeMb > 0 && r.tier);
+    assert.ok(Array.isArray(r.unknown), "ce que la machine ne dit pas est listé, jamais inventé");
+    if (process.platform === "win32") {
+      assert.ok(r.cpu.cores > 0, JSON.stringify(r));
+      assert.match(r.os, /Windows/);
+    }
+    console.log(`MACHINE ${JSON.stringify({ ...r, moteur: u })}`);
+  } finally {
+    process.env.PATH = path0;
+    await close();
+  }
+});
