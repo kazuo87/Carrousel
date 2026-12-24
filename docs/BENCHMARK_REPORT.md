@@ -122,7 +122,7 @@ Vitesse sur ce lot : 326 s en médiane, de 123 à 822 s. Les machines louées ne
 
 Le modèle retraduit l'arabe vers l'anglais sans voir l'original. Chaque mot médical de la phrase de départ doit s'y retrouver, à un synonyme près.
 
-Essai sur 90 phrases de 10 articles : 6 alertes, dont 5 vraies pertes de sens (« non antibiotique » devenu « non antimicrobien » trois fois, « infection » devenue « événements », « mésoporeuse » devenue « poreuse ») et un simple synonyme. La règle a été mise au point sur ces mêmes phrases : la mesure indépendante est celle du lot final. Une phrase signalée est retraduite une fois ; si le doute reste, elle est montrée en tête de la relecture, avec le mot en cause. Coût : 20 à 30 secondes par article.
+Essai sur 90 phrases de 10 articles : 6 alertes, dont 5 vraies pertes de sens (« non antibiotique » devenu « non antimicrobien » trois fois, « infection » devenue « événements », « mésoporeuse » devenue « poreuse ») et un simple synonyme. La règle a été mise au point sur ces mêmes phrases. Sur 31 autres, elle a retrouvé l'hyperparathyroïdie devenue hyperthyroïdie et une « hormone parathyroïdienne » devenue « thyroïdienne », que la relecture avait manquée, mais aussi 9 fausses alertes sur 11, presque toutes dues à des synonymes. Ces synonymes ont été ajoutés ; la mesure indépendante est celle du lot final. Une phrase signalée est retraduite une fois ; si le doute reste, elle est montrée en tête de la relecture, avec le mot en cause. Coût : 20 à 30 secondes par article.
 
 <!-- FINALE -->
 
