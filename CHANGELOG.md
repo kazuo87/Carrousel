@@ -25,6 +25,7 @@
 - Le type d'une étude n'est plus supposé : s'il n'est pas indiqué, il est « non établi ».
 - L'inventaire du matériel garde ce qu'il a déjà mesuré quand l'ordinateur est occupé.
 - Une couverture ne montre plus la molécule d'un comparateur.
+- La sauvegarde pouvait échouer si le moteur écrivait au même instant (défaut présent en 2.0). Elle est relue avant de remplacer la précédente.
 
 ### Limite connue
 - Les articles sont des brouillons : une erreur de sens importante reste dans 24 % des versions anglaises, 33 % des françaises et 59 % des arabes (54 articles relus). Lisez avant de publier.

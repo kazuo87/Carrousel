@@ -89,9 +89,24 @@ export class Database {
     return { from, to: target, backup: copy };
   }
 
-  /** Copie cohérente de la base, même pendant l'écriture. */
+  /**
+   * Copie cohérente de la base, même pendant l'écriture. La fonction backup() de Node copie dans un autre fil et échoue
+   * (« not an error ») si une transaction passe au même instant ; VACUUM INTO s'exécute entre deux transactions.
+   * Une sauvegarde existante n'est remplacée qu'une fois la nouvelle complète et relue.
+   */
   async backupTo(file) {
-    await backup(this.db, file);
+    const partial = `${file}.en-cours`;
+    fs.rmSync(partial, { force: true });
+    try {
+      this.db.prepare("VACUUM INTO ?").run(partial);
+      const copy = new DatabaseSync(partial, { readOnly: true });
+      const state = copy.prepare("PRAGMA quick_check").get().quick_check;
+      copy.close();
+      if (state !== "ok") throw new Error(`copie illisible : ${state}`);
+      fs.renameSync(partial, file);
+    } finally {
+      fs.rmSync(partial, { force: true });
+    }
     return file;
   }
 

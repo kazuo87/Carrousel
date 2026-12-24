@@ -142,3 +142,38 @@ test("recherche plein texte : accents, arabe, préfixe, et aucune syntaxe interp
   await w.close();
   await src.cleanup();
 });
+
+test("sauvegarde pendant que le moteur écrit : toujours réussie, complète et réutilisable", async () => {
+  const w = await openWorld();
+  await w.cycle();
+  const { db } = w.g;
+  const file = path.join(w.dir, "copie é.db");
+  let writing = true;
+  const writer = (async () => {
+    while (writing) {
+      db.tx(() => {
+        for (let i = 0; i < 40; i++) db.run("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", `essai:${i}`, "x".repeat(600));
+      });
+      await new Promise((r) => setImmediate(r));
+    }
+  })();
+  for (let i = 0; i < 25; i++) assert.equal(await db.backupTo(file), file);
+  writing = false;
+  await writer;
+  const copy = await Database.open(file);
+  assert.equal(copy.integrity(), "ok");
+  assert.equal(copy.version, db.version);
+  for (const t of ["articles", "publications", "missions", "entities"])
+    assert.equal(copy.get(`SELECT count(*) n FROM ${t}`).n, db.get(`SELECT count(*) n FROM ${t}`).n, t);
+  const word = copy.get("SELECT id FROM articles LIMIT 1").id;
+  assert.equal(copy.get("SELECT count(*) n FROM articles_fts WHERE id = ?", word).n, db.get("SELECT count(*) n FROM articles_fts WHERE id = ?", word).n);
+  copy.close();
+  // Copie impossible : la sauvegarde précédente reste intacte.
+  const before = fs.statSync(file).size;
+  await assert.rejects(db.backupTo(path.join(w.dir, "dossier absent", "x.db")));
+  assert.equal(fs.statSync(file).size, before);
+  assert.deepEqual(
+    fs.readdirSync(w.dir).filter((f) => f.endsWith(".en-cours")),
+    [],
+  );
+});
