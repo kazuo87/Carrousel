@@ -1,5 +1,6 @@
 /** Assemblage de Genesis : base, civilisations, moteur de missions, sources, IA, planification. */
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { Database, json } from "../db/database.js";
@@ -306,8 +307,34 @@ export class Genesis {
 
   async generateLocally({ task = "generate", ...request }, { mission, signal }) {
     this.governor.authorize({ provider: this.local.id, billing: this.local.billing ?? "unknown", task });
+    // La clé porte tout ce qui change une réponse : preuves, consigne, langue, schéma, modèle, graine. Une source
+    // modifiée ou un autre modèle donnent une autre clé ; une rétractation efface les réponses de la notice.
+    const model = this.local.model;
+    const key = `ia:${mission.inputs.pmid ?? "-"}:${createHash("sha256")
+      .update(
+        JSON.stringify([
+          model?.sha256 ?? model?.id,
+          request.system,
+          request.prompt,
+          request.schema,
+          request.maxTokens,
+          request.seed ?? null,
+          request.temperature ?? null,
+        ]),
+      )
+      .digest("hex")}`;
+    const hit = json.parse(this.db.get("SELECT value FROM cache WHERE key = ? AND expires_at > ?", key, this.now().toISOString())?.value);
+    if (hit) return this.measured({ mission, task, model }, async () => ({ ...hit, usage: {}, measures: { durationMs: 0, cpuMs: 0 }, cached: true }));
     this.localGate();
-    return this.measured({ mission, task, model: this.local.model }, () => this.local.generate({ ...request, signal }));
+    const r = await this.measured({ mission, task, model }, () => this.local.generate({ ...request, signal }));
+    this.db.run(
+      "INSERT INTO cache (key, namespace, value, created_at, expires_at) VALUES (?, 'generation', ?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, created_at = excluded.created_at, expires_at = excluded.expires_at",
+      key,
+      json.text({ data: r.data, model: r.model, digest: r.digest, usd: 0 }),
+      this.now().toISOString(),
+      new Date(this.now().getTime() + 60 * 86_400_000).toISOString(),
+    );
+    return r;
   }
 
   /** Une ligne au registre par calcul local, réussi ou non. */
@@ -335,6 +362,7 @@ export class Genesis {
         durationMs: r.measures?.durationMs ?? Date.now() - started,
         energyWh: r.measures?.energyWh,
         energyStatus: r.measures?.energyStatus ?? "unknown",
+        cacheHit: Boolean(r.cached),
         outcome,
         reason,
       });

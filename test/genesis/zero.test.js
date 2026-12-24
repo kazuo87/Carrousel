@@ -307,3 +307,27 @@ test("résultat nul : la fiche factuelle le dit dans les trois langues et n'est 
   const v = verifyArticle({ record, canonical: {}, content, study: classifyStudy(record), claims: [], drugs: [], retraction: "none" });
   assert.notEqual(v.verdict, "blocked", JSON.stringify(v.issues));
 });
+
+test("cache de rédaction : même demande, aucun calcul ; source, modèle ou rétractation l'invalident", async () => {
+  const local = new FakeLocal();
+  const w = await openWorld({ local, settings: ZERO });
+  await w.cycle();
+  const { g } = w;
+  const pmid = g.db.get("SELECT pmid FROM articles").pmid;
+  const mission = { id: null, civilizationId: "scriptoria", agentId: "scriptoria.writer", cycleId: null, inputs: { pmid } };
+  const ask = (prompt) =>
+    g.generateLocally({ task: "essai", system: "s", prompt, schema: { type: "object", properties: { french: { minItems: 1 } } }, maxTokens: 10 }, { mission });
+  const before = local.calls.length;
+  await ask("1. a");
+  const again = await ask("1. a");
+  assert.equal(local.calls.length, before + 1, "la seconde demande vient du cache");
+  assert.equal(again.cached, true);
+  assert.equal(g.db.get("SELECT cache_hit FROM operations ORDER BY id DESC LIMIT 1").cache_hit, 1);
+  await ask("1. b");
+  assert.equal(local.calls.length, before + 2, "un autre texte est recalculé");
+  local.model = { id: "autre", sha256: "f".repeat(64) };
+  await ask("1. a");
+  assert.equal(local.calls.length, before + 3, "un autre modèle aussi");
+  g.archive.setRetraction(pmid, "retracted");
+  assert.equal(g.db.get("SELECT count(*) n FROM cache WHERE namespace = 'generation' AND key LIKE ?", `ia:${pmid}:%`).n, 0);
+});

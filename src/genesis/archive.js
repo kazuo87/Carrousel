@@ -73,6 +73,8 @@ export class Archive {
   }
 
   setRetraction(pmid, status) {
+    // Rien de ce qui a été rédigé à partir d'une étude rétractée ne doit resservir.
+    if (status === "retracted") this.db.run("DELETE FROM cache WHERE namespace = 'generation' AND key LIKE ?", `ia:${pmid}:%`);
     this.db.run("UPDATE publications SET retraction = ?, retraction_checked_at = ? WHERE pmid = ?", status, this.now().toISOString(), pmid);
   }
 
