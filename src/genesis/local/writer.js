@@ -119,14 +119,17 @@ export function dedupe(rows) {
   return kept;
 }
 
+/** Chiffres, symboles, espaces et renvois « [A2, A11] » : corrigés par le code, à la première écriture comme à la reprise. */
+export const cleanSentence = (t) =>
+  wordsToDigits(plainSymbols(t))
+    .replace(/\s+/g, " ")
+    .replace(/\s*[[(]A\d+(?:, ?A\d+)*[\])]/g, "")
+    .trim();
+
 /** Met à plat l'article maître : chaque phrase garde sa rubrique et ses références. */
 export function flatten(master, dossier) {
   const all = dossier.assertions.map((a) => a.id);
-  const clean = (t) =>
-    wordsToDigits(plainSymbols(t))
-      .replace(/\s+/g, " ")
-      .replace(/\s*\[A\d+(?:, ?A\d+)*\]/g, "")
-      .trim();
+  const clean = cleanSentence;
   return [
     { slot: "title", text: clean(master.title).replace(/\.$/, ""), refs: all },
     { slot: "dek", text: clean(master.dek), refs: all },
@@ -239,6 +242,7 @@ export function repairRequest(items, dossier, lang) {
       "drug-missing": `write the drug name with exactly this spelling: ${i.value}`,
       fragment: "incomplete sentence",
       "no-reference": "no evidence cited",
+      "title-general": "a title must name what this study tested, not a general fact",
     })[i.code] ?? i.code;
   if (lang === "en") {
     return {

@@ -1,8 +1,8 @@
 /** Enchaînement de la rédaction locale, indépendant du moteur de missions : le banc d'essai exécute le même code. */
 import { latinize, namesDrug, restoreNames } from "../science/names.js";
 import { plainSymbols, temperSignificance } from "../science/nuance.js";
-import { wordsToDigits } from "../science/numbers.js";
-import { assembleContent, complete, dedupe, failing, flatten, judge, masterRequest, repairRequest, translationRequest } from "./writer.js";
+import { copied } from "../science/originality.js";
+import { assembleContent, cleanSentence, complete, dedupe, failing, flatten, judge, masterRequest, repairRequest, translationRequest } from "./writer.js";
 
 /** Article maître : génération, contrôle, une seule réécriture des phrases fautives. */
 export async function writeMaster(dossier, generate, options = {}) {
@@ -12,6 +12,10 @@ export async function writeMaster(dossier, generate, options = {}) {
   /** Corrections sûres, faites par le code : symboles, coquilles de noms, « significatif » sans test statistique. */
   const tidy = (s) => ({ ...s, text: temperSignificance(restoreNames(s.text, dossier.drugs), quotesOf(s)) });
   let rows = dedupe(flatten(r.data, dossier).map(tidy)).map((s) => ({ ...s, issues: failing(judge({ ...s, lang: "en", dossier })) }));
+  // Un titre qui répète une phrase de contexte ne dit pas ce que l'étude a testé.
+  const title = rows.find((s) => s.slot === "title");
+  if (title && rows.some((s) => s.slot === "context" && copied(title.text, s.text).share > 0.7))
+    title.issues.push({ severity: "major", code: "title-general" });
   const bad = rows.filter((s) => s.issues.length);
   if (bad.length) {
     bad.forEach((s) => log.push({ lang: "en", slot: s.slot, stage: "first", text: s.text, issues: s.issues }));
@@ -21,7 +25,7 @@ export async function writeMaster(dossier, generate, options = {}) {
       if (!next?.text) return;
       const candidate = tidy({
         slot: s.slot,
-        text: wordsToDigits(plainSymbols(next.text)).replace(/\s+/g, " ").trim(),
+        text: cleanSentence(next.text),
         refs: ["title", "dek"].includes(s.slot) ? s.refs : (next.refs ?? s.refs),
       });
       Object.assign(s, candidate, { issues: failing(judge({ ...candidate, lang: "en", dossier })) });

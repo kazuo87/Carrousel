@@ -149,6 +149,7 @@ const NONE_ADVERSE = new RegExp(`\\b(?:no|without(?: any)?|zero|free of) (?!new|
 const QUALIFIER =
   /serious|severe|related|attributable|attributed|grade|unexpected|new\b|major|significant|leading|associated|caused|life-threatening|fatal|local|systemic|immune/i;
 
+const SPELLED = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 const flat = (s) =>
   normalizeText(s)
     .toLowerCase()
@@ -211,6 +212,17 @@ export function checkNuance({ text, lang, quotes, source = quotes.join(" "), mas
     if (from && QUALIFIER.test(`${from[1]} ${reference.slice(from.index + from[0].length, from.index + from[0].length + 40)}`) && !QUALIFIER.test(after))
       issues.push({ severity: "critical", code: "qualifier-lost", value: from[0] });
   }
+  // « cohorts of three patients » n'est pas « three patients » : l'effectif vaut par groupe, pas pour l'étude.
+  const each = reference.match(/\b(?:cohorts?|blocks?|groups?|sets?) of (\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)\b[^.;,]{0,24}/i);
+  if (
+    each &&
+    new RegExp(
+      `\\b(?:${each[1]}|${SPELLED.indexOf(each[1].toLowerCase()) + 1 || each[1]})\\s+(?:[a-z-]+\\s+){0,2}(?:patients|participants|subjects|adults|volunteers|animals|mice|rats)\\b`,
+      "i",
+    ).test(plain) &&
+    !/\b(?:cohorts?|groups?|blocks?|sets?|each|per)\b/i.test(plain)
+  )
+    issues.push({ severity: "critical", code: "qualifier-lost", value: each[0].trim() });
   if (/\bstatistically significant/i.test(plain) && !TESTED.test(reference)) issues.push({ severity: "critical", code: "significance-added" });
   const top = plain.match(SUPERLATIVE);
   if (top && !SIZE.test(reference)) issues.push({ severity: "critical", code: "term-added", value: top[0] });

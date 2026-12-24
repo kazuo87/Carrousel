@@ -282,6 +282,9 @@ test("nuances : borne, qualificatif, classe, superlatif et test statistique gard
   const safe = "ST36 was safe, with no intervention-related adverse events reported.";
   assert.deepEqual(codes("ST36 was safe and no adverse events were reported.", safe), ["qualifier-lost"]);
   assert.deepEqual(codes("No adverse events related to the intervention were reported.", safe), []);
+  const phase1 = "In Phase I, cohorts of three patients received ibrutinib 560 mg or 420 mg once daily.";
+  assert.deepEqual(codes("Phase I involved three patients receiving 560 mg or 420 mg of ibrutinib.", phase1), ["qualifier-lost"]);
+  assert.deepEqual(codes("In Phase I, cohorts of three patients took 560 mg or 420 mg of ibrutinib.", phase1), []);
   assert.deepEqual(codes("No serious adverse events occurred.", "No deaths or serious AEs occurred."), []);
   const lag = "Nivolumab, a programmed death 1-blocking antibody, plus relatlimab, a LAG-3-blocking antibody, was studied.";
   assert.deepEqual(codes("The study added a PD-1 inhibitor to chemotherapy.", lag), ["term-added"], "PD-1 vient de la source, « inhibiteur » non");
@@ -291,6 +294,12 @@ test("nuances : borne, qualificatif, classe, superlatif et test statistique gard
   assert.equal(temperSignificance("Detection was significantly higher.", ["Detection was substantially higher."]), "Detection was markedly higher.");
   assert.equal(temperSignificance("Detection was significantly higher.", ["Detection was higher (P<0.001)."]), "Detection was significantly higher.");
   assert.equal(temperSignificance("No significant difference was found.", ["Groups were similar."]), "No significant difference was found.");
+});
+
+test("titre et renvois : un titre dit ce qui a été testé, aucun numéro de preuve ne reste dans le texte", async () => {
+  const { cleanSentence } = await import("../../src/genesis/local/writer.js");
+  assert.equal(cleanSentence("Hypocalcemia was more frequent. [A2, A11]"), "Hypocalcemia was more frequent.");
+  assert.equal(cleanSentence("In group [A] doses varied"), "In group [A] doses varied");
 });
 
 test("symboles : une notation de formule devient le signe lui-même, un montant n'est pas une formule", async () => {
@@ -314,4 +323,37 @@ test("terminologie : fautes relevées sur de vrais dossiers, dans les deux langu
   assert.ok(bad("patients atteints d'ICFEr", "fr", "patients with HFmrEF").includes("term-added"));
   assert.ok(bad("un IC supérieur à 95 % de 0,47", "fr", "an upper 95% CI of 0.47").includes("term-lost"));
   assert.deepEqual(bad("Le cancer reste une préoccupation majeure.", "fr", "Cancer remains a significant public health concern."), []);
+});
+
+test("titre général : réécrit une fois avec le motif exact", async () => {
+  const { writeMaster } = await import("../../src/genesis/local/compose.js");
+  const dossier = {
+    source: { title: "Polymeric micelle loaded with lapachol for topical treatment of infected mice" },
+    study: { type: "vivo", class: "preclinical" },
+    drugs: [],
+    arms: [],
+    assertions: [
+      { id: "A1", kind: "context", quote: "Cutaneous leishmaniasis (CL) is a neglected tropical disease." },
+      { id: "A2", kind: "results", quote: "Treatment with lapachol-micelle led to stabilization of lesion size in infected mice." },
+    ],
+  };
+  const asked = [];
+  const generate = async (r) => {
+    asked.push(r);
+    if (r.task === "master")
+      return {
+        data: {
+          title: "Cutaneous leishmaniasis is classified as a neglected tropical disease",
+          dek: "This study in mice tested a lapachol micelle applied to the skin.",
+          context: [{ text: "Cutaneous leishmaniasis is classified as a neglected tropical disease.", refs: ["A1"] }],
+          methods: [],
+          results: [{ text: "Lesion size stayed stable in infected mice given the lapachol micelle.", refs: ["A2"] }],
+          meaning: [],
+        },
+      };
+    return { data: { t: [{ text: "Lapachol Micelle on Skin Lesions in Mice", refs: ["A2"] }] } };
+  };
+  const { rows } = await writeMaster(dossier, generate);
+  assert.match(asked[1].prompt, /must name what this study tested/);
+  assert.equal(rows.find((r) => r.slot === "title").en, "Lapachol Micelle on Skin Lesions in Mice");
 });
