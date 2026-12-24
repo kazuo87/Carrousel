@@ -84,8 +84,11 @@ const LEXICON = {
 /** Sens d'une phrase : hausse, baisse, absence d'effet. Les tournures négatives sont lues d'abord. */
 export function polarity(input, lang) {
   const L = LEXICON[lang] ?? LEXICON.en;
-  // « moindres carrés » et « least squares » nomment un calcul, pas une baisse.
-  let text = normalizeText(input).replace(/least[- ]squares?|moindres carrés|المربعات الصغرى/giu, " ");
+  // « moindres carrés » nomme un calcul, « انخفاض درجة الحرارة » un traitement (l'hypothermie) : pas une baisse.
+  let text = normalizeText(input).replace(
+    /least[- ]squares?|moindres carrés|المربعات الصغرى|انخفاض (?:في )?درج(?:ة|ات) (?:ال)?حرارة|ضعف (?:ال)?انخفاض الحرارة/giu,
+    " ",
+  );
   const none = (text.match(L.none) ?? []).length > 0;
   text = text.replace(L.none, " ");
   return { none, up: (text.match(L.up) ?? []).length > 0, down: (text.match(L.down) ?? []).length > 0 };

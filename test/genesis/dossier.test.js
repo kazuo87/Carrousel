@@ -331,6 +331,7 @@ test("terminologie : fautes relevées sur de vrais dossiers, dans les deux langu
   assert.ok(bad("les inhibiteurs et les ARA", "fr", "inhibitors and MRAs").includes("term-added"), "ARA n'est pas MRA");
   assert.ok(bad("patients atteints d'ICFEr", "fr", "patients with HFmrEF").includes("term-added"));
   assert.ok(bad("un IC supérieur à 95 % de 0,47", "fr", "an upper 95% CI of 0.47").includes("term-lost"));
+  assert.ok(bad("تأثيرات جانبية", "ar", "bystander effects").includes("term-lost"), "« effets secondaires » pour « effets sur les cellules voisines »");
   // Moment et valeur : deux sens de « baseline ».
   assert.ok(bad("administrés à la valeur de base et à 6 mois", "fr", "administered at baseline and at 6 months").includes("term-lost"));
   assert.deepEqual(bad("administrés au début de l'étude et à 6 mois", "fr", "administered at baseline and at 6 months"), []);
@@ -407,4 +408,13 @@ test("retraduction : un mot médical perdu ressort, un synonyme non", async () =
   assert.deepEqual(lost("Performance in cohorts treated with natalizumab.", "Performance in natalizumab treated groups."), []);
   assert.deepEqual(lost("Extensive automatic drug delivery was tested.", "Wide use of machines to give the drug was tried."), []);
   assert.deepEqual(lost("The primary endpoint was not achieved.", "The main endpoint was not reached."), []);
+});
+
+test("rejets à tort relevés sur de vrais dossiers : hypothermie en arabe, matière prise pour un médicament", async () => {
+  const { polarity } = await import("../../src/genesis/science/context.js");
+  const { studiedDrugs } = await import("../../src/genesis/science/names.js");
+  assert.equal(polarity("يُعد انخفاض درجة الحرارة العلاجي الرعاية القياسية.", "ar").down, false, "l'hypothermie est un traitement");
+  assert.equal(polarity("انخفض معدل الوفيات.", "ar").down, true);
+  const record = { title: "Lyotropic liquid crystals for local anesthesia", abstract: "Bupivacaine was loaded into liquid crystals." };
+  assert.deepEqual(studiedDrugs(["Liquid crystals", "Bupivacaine"], record), ["Bupivacaine"]);
 });
