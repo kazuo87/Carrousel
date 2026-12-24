@@ -83,6 +83,7 @@ async function render({ enter }) {
 }
 
 async function route() {
+  if (!app.state) return; // le démarrage appelle route() dès que le moteur a répondu
   const { view, params } = parse();
   const changed = view !== app.view || !main.childElementCount;
   if (changed) VIEWS[app.view]?.leave?.();
