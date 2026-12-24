@@ -1,5 +1,30 @@
 # RISKS_AND_BLOCKERS
 
+## GENESIS ZERO
+
+### Ce qui n'a pas pu être fait
+
+| Blocage | Conséquence | Ce qu'il faut |
+|---|---|---|
+| Aucun ordinateur relié | vitesse, carte graphique, chaleur et consommation chez l'utilisateur inconnues | installer l'application, elle relève la machine elle-même |
+| Machines d'essai limitées à six heures | recettes de 24 heures et de 7 jours **non exécutées** | lancer `outils/recette-longue.ps1` |
+| Aucune personne du métier | qualité notée par l'IA qui a écrit le code | faire relire quelques dizaines d'articles |
+| Pas de certificat de signature | Windows affiche un avertissement au premier lancement | comparer l'empreinte SHA-256, ou acheter un certificat |
+| Comparaison avec Claude interdite par la règle du 0 $ | affiché « non testé » | une décision et un budget |
+
+### Risques
+
+| Risque | Prévention | Reste |
+|---|---|---|
+| Mot mal traduit, sans chiffre ni terme surveillé | terminologie imposée, second modèle, relecture obligatoire | réel, surtout en arabe |
+| Modèle plus lent que la collecte | file d'attente, plafonds, pause annoncée | moins d'articles sur un ordinateur modeste |
+| Résumé incomplet ou trompeur | mention « Résumé uniquement », limites affichées | le texte intégral n'est pas lu |
+| Modèle retiré ou modifié par son éditeur | adresse figée, empreinte vérifiée | téléchargement impossible, jamais un autre fichier |
+| Dépense accidentelle | quatre verrous indépendants, clés non transmises au moteur | nul tant que la politique stricte est active |
+| Contrôles écrits et essayés par la même personne | fautes réelles des modèles ajoutées aux essais | angles morts possibles |
+
+## Version 2.0
+
 ## Blocages constatés
 
 | Blocage | Effet | Contournement retenu |

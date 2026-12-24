@@ -4,11 +4,15 @@
 
 | Suite | Où | Résultat |
 |---|---|---|
-| Moteur, `npm test` | Windows et Linux, à chaque envoi | 190 sur 190, dont les 135 de la version 2.0 |
+| Moteur, `npm test` | Windows et Linux, à chaque envoi | 190 sur 190 |
 | Interface, quinze vues, trois langues, quatre largeurs, clair et sombre | Chromium | réussie |
 | Même interface | **Microsoft Edge, Windows** | réussie |
 | Exécutables : portable, fichier unique, installeur, désinstallation | Windows | voir le rapport final |
 | Vrai modèle, vraies sources, exécutable distribué | Windows | voir le rapport final |
+
+Les 135 essais de la version 2.0 sont tous conservés. Ils tournent dans le mode « nuage plafonné », publication automatique active, car c'est ce qu'ils décrivent. Une seule ligne a changé : une méthode renommée. Les essais ajoutés portent sur la politique stricte.
+
+**Mise à jour depuis la version 2.0**, essayée une fois avec le vrai code de cette version : une base de six articles s'ouvre sans perte, réglages compris, et une copie `genesis.db.v1.sauvegarde` est gardée. Les articles déjà publiés le restent ; les nouveaux attendent votre relecture.
 
 ### Politique « zéro dépense »
 

@@ -42,12 +42,16 @@ Genesis y était **moins bon** que l'ancien. Causes trouvées et corrigées : un
 
 Huit dossiers réels de réglage, un par sujet : essais, cohorte, revues, études chez l'animal et en laboratoire. Même code que l'application.
 
-| Modèle | Fichier | Mémoire constatée | Articles complets | Sort |
-|---|---|---|---|---|
-| Qwen 3.5 2B | 1,2 Go | 2,2 Go | 1 sur 3 (essais préliminaires) | écarté : arabe inexploitable, « souris » traduit « rat » |
-| Qwen 3.5 4B | 2,6 Go | 5,1 Go | 5 sur 8 | écarté : mots arabes mêlés de lettres latines |
-| Gemma 4 E2B | 2,4 Go | 2,9 Go | 8 sur 8, après corrections | proposé aux ordinateurs modestes |
-| **Gemma 4 E4B** | 4,3 Go | 5,4 Go | **8 sur 8** | **recommandé** |
+| Modèle | Fichier | Mémoire constatée | Articles complets | Complets et vérifiés | Sort |
+|---|---|---|---|---|---|
+| Qwen 3.5 2B | 1,2 Go | 2,2 Go | 1 sur 3 (essais préliminaires) | non retenu pour la suite | écarté : arabe inexploitable, « souris » traduit « rat » |
+| Qwen 3.5 4B | 2,6 Go | 5,1 Go | 5 sur 8 | non retenu pour la suite | écarté : mots arabes mêlés de lettres latines |
+| Gemma 4 E2B | 2,4 Go | 2,9 Go | 8 sur 8 | 8 sur 8 | proposé aux ordinateurs modestes |
+| **Gemma 4 E4B** | 4,3 Go | 5,4 Go | 8 sur 8 | **7 sur 8** | **recommandé** |
+
+« Vérifié » veut dire : passé par tous les contrôles automatiques. Le huitième article de Gemma 4 E4B a été bloqué, parce que le modèle écrivait mal le nom du donépézil. L'orthographe est depuis rétablie par une règle, ce que ces chiffres ne mesurent pas.
+
+Gemma 4 E4B est recommandé pour la qualité de sa langue, à ma lecture, et non parce qu'il aurait un meilleur score ici.
 
 Les trois premiers essais ont servi à durcir les contrôles, les chiffres ne sont donc pas tous obtenus avec la même version du code.
 
