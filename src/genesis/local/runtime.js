@@ -29,8 +29,18 @@ export class LocalError extends Error {
 
 export class LlamaServer {
   /** @param {{executable: string, model: {path: string, id: string, sha256: string, kind: string}, threads?: number, gpu?: boolean, contextSize?: number, idleMs?: number, log?: Function}} options */
-  constructor({ executable, model, threads = 0, gpu = true, contextSize = 6144, idleMs = 240_000, log = () => {}, fetchImpl = globalThis.fetch }) {
-    Object.assign(this, { executable, model, gpu, contextSize, idleMs, log, fetchImpl });
+  constructor({
+    executable,
+    model,
+    threads = 0,
+    gpu = true,
+    contextSize = 6144,
+    idleMs = 240_000,
+    log = () => {},
+    fetchImpl = globalThis.fetch,
+    launcher = [],
+  }) {
+    Object.assign(this, { executable, model, gpu, contextSize, idleMs, log, fetchImpl, launcher });
     // La moitié des fils logiques : les cœurs physiques, sans étouffer le reste de l'ordinateur.
     this.threads = threads || Math.max(1, Math.floor(os.cpus().length / 2));
     this.queue = Promise.resolve();
@@ -82,7 +92,7 @@ export class LlamaServer {
     if (this.model.kind === "embedding") args.push("--embedding", "--pooling", "last");
     else args.push("--jinja", "--reasoning-budget", "0");
     // Le jeton passe par l'environnement : une ligne de commande est lisible par les autres programmes.
-    const child = spawn(this.executable, args, {
+    const child = spawn(this.executable, [...this.launcher, ...args], {
       env: { ...process.env, LLAMA_API_KEY: this.token, HF_HUB_OFFLINE: "1" },
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,

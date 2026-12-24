@@ -40,6 +40,9 @@ export function themeFor(drugs, topic) {
 }
 
 export class Studio {
+  id = "atelier";
+  billing = "none";
+
   constructor({ imagesDir, width = 1280 }) {
     Object.assign(this, { imagesDir, width, height: Math.round((width * 9) / 16) });
   }

@@ -19,6 +19,7 @@ import { ZERO_TYPES } from "./handlers-zero.js";
 import { CostGovernor } from "./governor.js";
 import { Ledger } from "./ledger.js";
 import { Installer } from "./local/installer.js";
+import { checkProvider } from "./providers.js";
 import { LocalProvider } from "./local/provider.js";
 import { current } from "./meter.js";
 import { MissionEngine, PauseSignal, PermanentError } from "./missions.js";
@@ -102,6 +103,7 @@ export class Genesis {
     });
     g.install = new Installer({ dir: path.join(dataDir, "ia-locale"), governor: g.governor, bundled: runtimeDir });
     g.local = local ?? new LocalProvider({ install: g.install, settings: g.settings, governor: g.governor, log: (m) => console.log(m) });
+    for (const kind of ["text", "translation", "embedding"]) checkProvider(kind, g.local);
     g.pubmedOptions = { baseUrl: bases.pubmed ?? "https://eutils.ncbi.nlm.nih.gov/entrez/eutils", tool: "carrousel-genesis", timeoutMs: 20_000, fetchImpl };
     g.gapScale = gapScale;
     g.secrets = {};
@@ -132,7 +134,7 @@ export class Genesis {
     this.pubmed = new PubMedClient({ ...this.pubmedOptions, apiKey: this.secrets.ncbi || "", email: this.settings.get("ncbiEmail") });
     this.pubmed.minGapMs *= this.gapScale;
     this.images = {
-      studio: new Studio({ imagesDir: this.imagesDir, width: this.coverWidth }),
+      studio: checkProvider("visual", new Studio({ imagesDir: this.imagesDir, width: this.coverWidth })),
       svg: new SvgImageProvider({ imagesDir: this.imagesDir }),
       external: this.secrets.openai
         ? new OpenAiImageProvider({ fetchImpl: this.governor.fetch, imagesDir: this.imagesDir, apiKey: this.secrets.openai, model: OPENAI_IMAGE_MODEL })
