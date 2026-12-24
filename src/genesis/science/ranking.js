@@ -60,6 +60,9 @@ function pharmaceutical(record) {
  * le dit pas. Sans cela, un essai de phase 3 d'un biologique passait pour hors sujet.
  */
 const FAMILY = {
+  // La science galénique se reconnaît à la forme et au mode de libération, rarement aux mots « drug delivery ».
+  pharmaceutique:
+    /\b(?:hydrogels?|liquid crystals?|long-acting|(?:sustained|controlled|extended|modified)[- ]release|(?:drug|targeted|transdermal|intranasal|ocular) delivery|nanocarriers?|nanoparticles?|liposom\w+|micelles?|tablets?|injectables?|microspheres?|microneedles?|depots?|transdermal|in[- ]situ gels?|prodrugs?|excipients?|bioequivalence|pharmacokinetics?)\b/gi,
   biologiques:
     /\b[a-z]{3,}(?:mab|cept|kinra)\b|\b(?:anti-)?(?:tnf|il-?\d+\w*|interleukin-?\d*|integrin|pd-?l?1|cd\d+|b-cell|t-cell|her2|vegf|egfr|fcrn|bcma)[- ](?:antagonists?|inhibitors?|blockers?|targeted|directed|blockade)\b|\bbispecifics?\b/gi,
   peptides: /\b[a-z]{3,}(?:tide|relin|pressin|glucagon)\b|\bglp-1(?: receptor)?\b/gi,
@@ -69,14 +72,25 @@ const FAMILY = {
 };
 /** Suffixe à quatre lettres d'un biosimilaire (« adalimumab-adaz ») : retenu seulement si le résumé parle de biosimilaire. */
 const BIOSIMILAR_NAME = /\b[a-z]{2,}(?:mab|cept|stim|ada|bev|tra|rit|inf|glargine|aspart)?-[a-z]{4}\b(?! \w+ing\b)/gi;
-function family(topic, title, abstract) {
+function family(topic, title, abstract, original) {
   const re = FAMILY[topic.id];
+  // Molécule encore sans nom, désignée par son code (« ALG-055009 ») : c'est par définition de la recherche pharmaceutique.
+  const coded = ["pharmaceutique", "nouveaux-medicaments"].includes(topic.id)
+    ? (original.match(/\b[A-Z]{2,5}-?\d{4,7}\b/g) ?? []).filter((x) => !/^(?:NCT|PMID|ISRCTN|COVID|SARS)/.test(x))
+    : [];
   if (topic.id === "biosimilaires" && /\bbiosimilar/i.test(abstract))
     return {
       title: title.match(BIOSIMILAR_NAME)?.filter((x) => /(?:mab|cept|stim|^ada|^bev|^tra|^rit|^inf|glargine|aspart)-/i.test(x)) ?? [],
       count: abstract.match(/\bbiosimilar/gi).length,
     };
-  return re ? { title: [...new Set(title.match(re) ?? [])], count: (abstract.match(re) ?? []).length } : { title: [], count: 0 };
+  const found = re ? [...new Set(title.match(re) ?? [])] : [];
+  const count = re ? (abstract.match(re) ?? []).length : 0;
+  // Une forme galénique ne prouve pas qu'il s'agit d'un médicament : « nanoparticle » existe aussi en céramique dentaire.
+  return {
+    title: [...found, ...coded],
+    count: count + (coded.length ? 3 : 0),
+    names: topic.id === "pharmaceutique" ? coded.length > 0 : found.length + coded.length > 0,
+  };
 }
 
 function relevance(record, topic, study) {
@@ -87,7 +101,7 @@ function relevance(record, topic, study) {
   const inTitle = topic.keywords.filter((k) => termCount(title, k));
   const inIndex = topic.keywords.filter((k) => termCount(index, k));
   const inAbstract = topic.keywords.filter((k) => termCount(abstract, k));
-  const kin = family(topic, title, abstract);
+  const kin = family(topic, title, abstract, record.title);
   for (const name of kin.title) if (!inTitle.includes(name)) inTitle.push(name);
   // Un essai randomisé d'un produit de santé appartient au sujet « essais cliniques », que le mot figure ou non au titre.
   if (topic.id === "essais-cliniques" && study?.type === "rct") inTitle.push("randomised");
@@ -98,7 +112,7 @@ function relevance(record, topic, study) {
   const occurrences = topic.keywords.reduce((n, k) => n + Math.min(termCount(abstract, k), 3), 0) + Math.min(kin.count, 4);
   const substance = pharmaceutical(record);
   // Un nom de famille médicamenteuse au titre établit à lui seul qu'il s'agit d'un produit de santé.
-  const { share, code } = kin.title.length && substance.code !== "not-care" ? { share: 1 } : substance;
+  const { share, code } = (kin.names ?? kin.title.length) && substance.code !== "not-care" ? { share: 1 } : substance;
   if (code) reasons.push({ code });
   return {
     score: clamp(share * (0.4 * Math.min(1, inTitle.length / 2) + 0.3 * Math.min(1, inIndex.length / 2) + 0.3 * Math.min(1, occurrences / 6))),
