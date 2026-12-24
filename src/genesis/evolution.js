@@ -6,6 +6,7 @@
  * scientifiques et règles de sécurité sont hors de portée. L'adoption reste une décision de l'utilisateur.
  */
 import { createHash } from "node:crypto";
+import fs from "node:fs";
 import { json } from "../db/database.js";
 import { CRITERIA, DEFAULT_WEIGHTS } from "./science/ranking.js";
 import { evaluate, loadCorpus, rankWith } from "./strategies.js";
@@ -29,6 +30,31 @@ export function split(corpus = loadCorpus()) {
   return {
     development: { ...corpus, sets: corpus.sets.filter((_, i) => i % 2 === 0) },
     holdout: { ...corpus, sets: corpus.sets.filter((_, i) => i % 2 === 1) },
+  };
+}
+
+const ANNOTATIONS = new URL("./science/annotations.json", import.meta.url);
+/** Notices réelles annotées à l'aveugle : le dépôt n'en garde que le numéro et la note, le texte est relu chez PubMed. */
+export function annotated() {
+  const { lots } = JSON.parse(fs.readFileSync(ANNOTATIONS, "utf8"));
+  return { lots, pmids: [...new Set(lots.flatMap((l) => Object.values(l.annotations).flatMap(Object.keys)))] };
+}
+/**
+ * Corpus vivant : les deux premiers lots servent aux essais, les suivants, d'une autre période, restent réservés.
+ * @param {object[]} records notices relues chez PubMed
+ */
+export function withReal(base, records) {
+  const byId = new Map(records.map((r) => [r.pmid, r]));
+  const sets = annotated().lots.map((lot) =>
+    Object.entries(lot.annotations).flatMap(([topic, labels]) => {
+      const list = Object.entries(labels).flatMap(([pmid, label]) => (byId.has(pmid) ? [{ ...byId.get(pmid), label }] : []));
+      const newest = Math.max(...list.map((r) => Date.parse(r.entrezDate) || 0));
+      return list.length >= 3 && newest > 0 ? [{ topic, real: true, now: new Date(newest + 86_400_000).toISOString(), records: list }] : [];
+    }),
+  );
+  return {
+    development: { ...base.development, sets: [...base.development.sets, ...sets.slice(0, 2).flat()] },
+    holdout: { ...base.holdout, sets: [...base.holdout.sets, ...sets.slice(2).flat()] },
   };
 }
 
@@ -97,12 +123,13 @@ export class Evolution {
   }
 
   /** Calcul seul : rien n'est écrit, la mission enregistre le résultat. */
-  run({ corpus = loadCorpus() } = {}) {
+  run({ corpus = loadCorpus(), records = [] } = {}) {
     const generation = (this.db.get("SELECT max(generation) g FROM experiments WHERE kind = 'ranking'").g ?? 0) + 1;
     const tested = new Set(
       this.db.all("SELECT candidate FROM experiments WHERE kind = 'ranking' AND status <> 'deferred'").map((r) => fingerprint(json.parse(r.candidate, {}))),
     );
-    const { development, holdout } = split(corpus);
+    const { development, holdout } = records.length ? withReal(split(corpus), records) : split(corpus);
+    const everything = { ...corpus, sets: [...development.sets, ...holdout.sets] };
     const active = this.strategies.active().params;
     const thresholds = active.thresholds;
     const baseline = { development: evaluate(rankWith(active), development), holdout: null };
@@ -128,10 +155,10 @@ export class Evolution {
     const best = trials
       .filter((t) => t.status === "candidate")
       .sort((a, b) => b.holdout.ndcgAt5 - a.holdout.ndcgAt5 || b.development.ndcgAt5 - a.development.ndcgAt5)[0];
-    const base = { generation, rulesVersion: RULES.version, baseline, trials, signals: learned.signals };
+    const base = { generation, rulesVersion: RULES.version, baseline, trials, signals: learned.signals, realNotices: records.length };
     if (!best) return { status: "unchanged", ...base };
     const params = { weights: best.candidate.weights, thresholds };
-    return { status: "candidate", ...base, params, metrics: evaluate(rankWith(params), corpus), previous: evaluate(rankWith(active), corpus) };
+    return { status: "candidate", ...base, params, metrics: evaluate(rankWith(params), everything), previous: evaluate(rankWith(active), everything) };
   }
 
   save(r) {

@@ -12,7 +12,7 @@ import { AnthropicProvider } from "./ai/anthropic.js";
 import { Archive } from "./archive.js";
 import { Atlas } from "./atlas.js";
 import { EventBus } from "./bus.js";
-import { Evolution } from "./evolution.js";
+import { Evolution, annotated } from "./evolution.js";
 import { CivilizationRegistry } from "./civilizations.js";
 import { MISSION_TYPES } from "./handlers.js";
 import { ZERO_TYPES } from "./handlers-zero.js";
@@ -187,6 +187,7 @@ export class Genesis {
       zero: this.governor.strict,
       local: { ready: this.localReady, embeddings: Boolean(this.local.embeddingModel) },
       economy: () => this.economy(),
+      realNotices: () => this.realNotices(ctx),
       ai: { usable: this.ai.usable },
       now: this.now,
       stash: {},
@@ -249,7 +250,7 @@ export class Genesis {
       return this.clients[method](value, { signal });
     }
     if (name === "ai.generate") return this.ai.call({ mission, signal, ...args[0] });
-    if (name === "strategy.propose") return this.evolution.run();
+    if (name === "strategy.propose") return this.evolution.run(args[0]);
     if (name === "image.paint") return this.images.studio.paint({ ...args[0], signal });
     if (name === "image.engrave") return this.images.svg.generate(args[0]);
     if (name === "local.generate") return this.generateLocally(args[0], { mission, signal });
@@ -371,6 +372,26 @@ export class Genesis {
       outcome,
       reason: error,
     });
+  }
+
+  /** Notices annotées, relues une fois chez PubMed puis gardées deux mois dans le cache. */
+  async realNotices(ctx) {
+    const key = "corpus:annote";
+    const at = this.now();
+    const { pmids } = annotated();
+    const known = json.parse(this.db.get("SELECT value FROM cache WHERE key = ? AND expires_at > ?", key, at.toISOString())?.value, []);
+    if (known.length >= pmids.length * 0.9) return known;
+    const records = [];
+    for (let i = 0; i < pmids.length; i += 60) records.push(...(await ctx.use("pubmed.fetch", pmids.slice(i, i + 60))));
+    if (records.length)
+      this.db.run(
+        "INSERT INTO cache (key, namespace, value, created_at, expires_at) VALUES (?, 'corpus', ?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, created_at = excluded.created_at, expires_at = excluded.expires_at",
+        key,
+        json.text(records),
+        at.toISOString(),
+        new Date(at.getTime() + 60 * 86_400_000).toISOString(),
+      );
+    return records;
   }
 
   /** Installation demandée par l'utilisateur. Une seule à la fois, en arrière-plan. */

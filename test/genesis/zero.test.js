@@ -224,3 +224,68 @@ test("registre : export sans secret, trois états de coût distincts, tableur sa
   assert.equal(body.funnel.written, 1);
   assert.equal(body.governor.paidCalls, 0);
 });
+
+test("disque plein pendant le rendu : l'article vérifié sort sans couverture, il n'est pas perdu", async () => {
+  const w = await openWorld({ local: new FakeLocal(), settings: ZERO });
+  w.g.images.studio.paint = async () => {
+    throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+  };
+  await w.cycle();
+  for (let i = 0; i < 3; i++) {
+    w.clock.at += 1_200_000;
+    w.g.engine.wake();
+    await w.g.engine.idle();
+  }
+  const a = article(w.g);
+  assert.equal(a.mode, "local");
+  assert.equal(a.image, null);
+  const { body } = await createGenesisRouter(w.g)({ method: "GET", pathname: "/api/articles", searchParams: new URLSearchParams("status=visible") });
+  assert.equal(body.articles.length, 1);
+});
+
+test("horloge reculée, veille ou changement de jour : ni doublon, ni quota contourné, ni arrêt", async () => {
+  const w = await openWorld({
+    local: new FakeLocal({ ready: false }),
+    settings: {
+      ...ZERO,
+      productionPerTopicPerDay: 1,
+      disabledTopics: ["peptides", "nouveaux-medicaments", "biosimilaires", "biologiques", "essais-cliniques", "therapie-genique-arn", "antimicrobiens"],
+    },
+  });
+  const count = () => w.g.db.get("SELECT count(*) n FROM articles").n;
+  await w.cycle();
+  assert.equal(count(), 1);
+  w.clock.at -= 3 * 3_600_000;
+  await w.cycle();
+  assert.equal(count(), 1, "le quota du jour tient quand l'horloge recule");
+  w.clock.at += 30 * 3_600_000;
+  w.g.onPower("resume");
+  await w.cycle();
+  assert.equal(count(), 2, "le jour suivant, la production reprend");
+  assert.equal(w.g.db.get("SELECT count(DISTINCT pmid) n FROM articles").n, 2);
+});
+
+test("hors ligne : un article déjà collecté est rédigé, rien n'est inventé pour le reste", async () => {
+  const network = fakeNetwork();
+  const local = new FakeLocal();
+  const w = await openWorld({ network, local, settings: { ...ZERO, maxReviewBacklog: 1 } });
+  await w.cycle(); // un article, puis la réserve de candidats est constituée
+  w.g.settings.update({ maxReviewBacklog: 50 });
+  const failures = ["ncbi", "ebi", "crossref", "clinicaltrials", "fda", "pubchem", "uniprot"];
+  const real = network.fetchImpl;
+  w.g.governor.rawFetch = async (input) => {
+    if (failures.some((h) => String(input).includes(h))) throw new TypeError("fetch failed");
+    return real(input);
+  };
+  const waiting = w.g.db.get("SELECT pmid, topic_id t FROM candidates LIMIT 1");
+  assert.equal(w.g.commission(waiting.pmid, waiting.t).ok, true);
+  for (let i = 0; i < 6; i++) {
+    await w.g.engine.idle();
+    w.clock.at += 1_200_000;
+    w.g.engine.wake();
+  }
+  assert.ok(await w.g.engine.idle());
+  const a = w.g.archive.article(`pmid-${waiting.pmid}`);
+  assert.equal(a.mode, "local");
+  assert.equal(w.g.governor.summary().paidCalls, 0);
+});

@@ -490,7 +490,7 @@
   },
   {
    "periode": "120 à 90 jours avant",
-   "role": "réserve : tirage au sort de sept notices par sujet, annoté le 24 décembre 2026 avant tout calcul de classement",
+   "role": "tirage au sort de sept notices par sujet, annoté avant tout calcul ; a révélé que des biologiques étaient écartés, donc utilisé pour corriger",
    "annotations": {
     "pharmaceutique": {
      "42790610": 2,
@@ -563,6 +563,84 @@
      "42790585": 0,
      "42788992": 1,
      "42790980": 1
+    }
+   }
+  },
+  {
+   "periode": "150 à 120 jours avant",
+   "role": "réserve finale : tirage au sort de sept notices par sujet, annoté avant tout calcul, aucun réglage ensuite",
+   "annotations": {
+    "pharmaceutique": {
+     "42648564": 2,
+     "42648684": 2,
+     "42648413": 1,
+     "42647844": 1,
+     "42648297": 3,
+     "42647985": 1,
+     "42647478": 1
+    },
+    "peptides": {
+     "42649117": 1,
+     "42648826": 0,
+     "42648374": 0,
+     "42648582": 0,
+     "42648469": 0,
+     "42648633": 1,
+     "42648284": 0
+    },
+    "nouveaux-medicaments": {
+     "42645084": 2,
+     "42645703": 3,
+     "42644018": 2,
+     "42636838": 1,
+     "42648738": 3,
+     "42643372": 2,
+     "42641684": 0
+    },
+    "biosimilaires": {
+     "42571398": 1,
+     "42629412": 1,
+     "42519234": 0,
+     "42504812": 3,
+     "42592097": 3,
+     "42611525": 3,
+     "42583165": 3
+    },
+    "biologiques": {
+     "42648012": 2,
+     "42645420": 2,
+     "42645084": 2,
+     "42644611": 0,
+     "42645424": 1,
+     "42647964": 2,
+     "42648738": 1
+    },
+    "essais-cliniques": {
+     "42648469": 1,
+     "42642718": 2,
+     "42646924": 3,
+     "42648636": 0,
+     "42644519": 1,
+     "42641959": 1,
+     "42641049": 2
+    },
+    "therapie-genique-arn": {
+     "42644011": 0,
+     "42648642": 2,
+     "42647227": 0,
+     "42645772": 0,
+     "42648060": 0,
+     "42643933": 3,
+     "42645638": 1
+    },
+    "antimicrobiens": {
+     "42648642": 0,
+     "42648582": 2,
+     "42648221": 0,
+     "42647824": 1,
+     "42648397": 0,
+     "42648633": 2,
+     "42648690": 0
     }
    }
   }

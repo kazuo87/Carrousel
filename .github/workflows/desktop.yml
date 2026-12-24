@@ -59,6 +59,18 @@ jobs:
         shell: pwsh
         run: ./build/test-installer.ps1
 
+      # Observateur de la recette longue : deux minutes ici, 24 heures ou 7 jours chez l'utilisateur.
+      - name: Observateur de la recette longue
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem "$env:RUNNER_TEMP/Portable" -Recurse -Filter CARROUSEL_GENESIS.exe)[0].FullName
+          powershell -ExecutionPolicy RemoteSigned -File outils/recette-longue.ps1 -Heures 0.034 -PasSecondes 20 -Exe $exe -Dossier dist/recette-longue
+          Get-Content dist/recette-longue/bilan-*.json
+          Get-Content dist/recette-longue/mesures-*.csv
+          $b = Get-Content dist/recette-longue/bilan-*.json -Raw | ConvertFrom-Json
+          if ($b.mesures -lt 4 -or $b.memoireMaxMo -lt 100 -or $b.servicesPayantsJoints.Count) { exit 1 }
+          Stop-Process -Name CARROUSEL_GENESIS -Force -ErrorAction SilentlyContinue
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -654,6 +654,8 @@ export const MISSION_TYPES = [
     },
     validate: [{ name: "image-labelled", check: (r) => ["conceptual", "structure"].includes(r.image.nature) && Boolean(r.image.file) }],
     next: (ctx) => [{ type: "council.publish", inputs: { ...ctx.inputs, illustration: ctx.mission.id }, dedupeKey: `publish:${ctx.inputs.pmid}` }],
+    // Disque plein ou rendu impossible : le texte vérifié ne se perd pas, il sort sans couverture.
+    onFailed: (ctx) => [{ type: "council.publish", inputs: { ...ctx.inputs, illustration: null }, dedupeKey: `publish:${ctx.inputs.pmid}` }],
   },
   {
     type: "council.publish",
@@ -755,7 +757,7 @@ export const MISSION_TYPES = [
         kind: "strategy",
         subject: saved ? `ranking-v${saved.version}` : "ranking",
         outcome: r.status,
-        reasons: { generation: r.generation, trials: r.trials.length, rules: r.rulesVersion, metrics: r.metrics ?? null },
+        reasons: { generation: r.generation, realNotices: r.realNotices, trials: r.trials.length, rules: r.rulesVersion, metrics: r.metrics ?? null },
       });
     },
   },
@@ -914,7 +916,7 @@ function assemble(ctx, { verdict, issues, stats, dossier = null, weak = [] }) {
   const record = ctx.record();
   const topic = ctx.topic();
   const draft = ctx.resultOf(ctx.inputs.draft);
-  const { image, alts } = ctx.resultOf(ctx.inputs.illustration);
+  const { image, alts } = ctx.inputs.illustration ? ctx.resultOf(ctx.inputs.illustration) : { image: null, alts: {} };
   const canonical = ctx.inputs.from ? ctx.resultOf(ctx.inputs.from).canonical : null;
   const primary = ctx.settings.get("interfaceLanguage") in draft.content ? ctx.settings.get("interfaceLanguage") : Object.keys(draft.content)[0];
   const content = Object.fromEntries(Object.entries(draft.content).map(([l, { imageAlt, ...c }]) => [l, c]));
@@ -929,7 +931,7 @@ function assemble(ctx, { verdict, issues, stats, dossier = null, weak = [] }) {
     topic: { id: topicId, label: topic.label[primary] ?? topic.id, labels: topic.label, theme: topic.theme, hue: topic.hue },
     ...content[primary],
     content,
-    image: { ...image, alt: alts[primary], alts },
+    image: image ? { ...image, alt: alts[primary], alts } : null,
     generator: draft.generator,
     cycleId: ctx.mission.cycleId,
     study: {

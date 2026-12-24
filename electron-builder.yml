@@ -19,6 +19,8 @@ asar: true
 extraResources:
   - from: vendor/llama
     to: llama
+  - from: outils
+    to: outils
 npmRebuild: false
 electronFuses:
   runAsNode: false

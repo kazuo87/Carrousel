@@ -38,7 +38,8 @@ export function evaluate(rank, corpus = loadCorpus()) {
     const topic = TOPICS.find((t) => t.id === set.topic);
     const label = new Map(set.records.map((r) => [r.pmid, r.label]));
     const group = new Map(set.records.map((r) => [r.pmid, r.duplicateOf ?? r.pmid]));
-    const chosen = rank(set.records, topic, Date.parse(corpus.now));
+    if (!topic) continue;
+    const chosen = rank(set.records, topic, Date.parse(set.now ?? corpus.now));
     rows.push(
       measure(
         chosen.map((r) => label.get(r.pmid)),
@@ -50,6 +51,7 @@ export function evaluate(rank, corpus = loadCorpus()) {
     redundant += top.length - new Set(top).size;
     kept += top.length;
   }
+  const seen = new Set(corpus.sets.map((s) => s.topic)).size;
   const mean = (key) => Math.round((rows.reduce((n, r) => n + r[key], 0) / rows.length) * 1000) / 1000;
   return {
     precision: mean("precision"),
@@ -57,7 +59,7 @@ export function evaluate(rank, corpus = loadCorpus()) {
     precisionAt5: mean("precisionAt5"),
     ndcgAt5: mean("ndcgAt5"),
     redundancyAt5: kept ? Math.round((redundant / kept) * 1000) / 1000 : 0,
-    topicCoverage: covered.length / corpus.sets.length,
+    topicCoverage: Math.round((new Set(covered).size / seen) * 1000) / 1000,
     sets: rows.length,
   };
 }

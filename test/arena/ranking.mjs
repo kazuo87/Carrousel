@@ -8,7 +8,7 @@ import { TOPICS } from "../../src/topics.js";
 import { rankCandidates } from "../../src/relevance.js";
 import { rankAll } from "../../src/genesis/science/ranking.js";
 
-const { lots } = JSON.parse(fs.readFileSync(new URL("../genesis/annotations-reelles.json", import.meta.url), "utf8"));
+const { lots } = JSON.parse(fs.readFileSync(new URL("../../src/genesis/science/annotations.json", import.meta.url), "utf8"));
 const client = new PubMedClient({ baseUrl: "https://eutils.ncbi.nlm.nih.gov/entrez/eutils", tool: "carrousel-genesis" });
 const ids = [...new Set(lots.flatMap((l) => Object.values(l.annotations).flatMap(Object.keys)))];
 const records = new Map();

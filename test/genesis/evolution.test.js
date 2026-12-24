@@ -63,3 +63,26 @@ test("génération après génération : échecs conservés, aucune hypothèse r
   assert.equal(g.strategies.active().version, 1, "la méthode en service n'a pas changé");
   assert.deepEqual(g.strategies.active().params.thresholds, g.strategies.list().at(-1).params.thresholds);
 });
+
+test("notices réelles : relues chez PubMed, essais et réserve de périodes différentes, repli sans réseau", async () => {
+  const { withReal, annotated } = await import("../../src/genesis/evolution.js");
+  const { lots, pmids } = annotated();
+  assert.ok(pmids.length >= 120, `${pmids.length} notices annotées`);
+  const record = (pmid) => ({ pmid, title: "Trial of adalimumab", abstract: "x".repeat(500), entrezDate: "2026-10-01", publicationTypes: [] });
+  const { development, holdout } = withReal(split(), pmids.map(record));
+  const real = (c) => new Set(c.sets.filter((s) => s.real).flatMap((s) => s.records.map((r) => r.pmid)));
+  assert.ok(real(development).size > 80 && real(holdout).size > 30);
+  assert.deepEqual(
+    [...real(development)].filter((p) => real(holdout).has(p)),
+    [],
+  );
+  assert.ok(lots.length >= 3);
+  // Le réseau simulé ne connaît pas ces notices : l'évaluation se fait quand même et le dit.
+  const w = await openWorld();
+  w.g.engine.start();
+  w.g.engine.create({ type: "mnemosyne.evaluate" });
+  assert.ok(await w.g.engine.idle());
+  const d = JSON.parse(w.g.db.get("SELECT reasons FROM decisions WHERE kind = 'strategy'").reasons);
+  assert.equal(d.realNotices, 0);
+  assert.ok(w.g.evolution.list().length > 0);
+});

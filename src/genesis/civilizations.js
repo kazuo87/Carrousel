@@ -256,7 +256,7 @@ export const FOUNDING = [
         t("Évaluateur", "Assessor", "المقيّم"),
         t("Teste une nouvelle pondération avant toute activation", "Tests a new weighting before any activation", "يختبر أي ترجيح جديد قبل تفعيله"),
         ["mnemosyne.evaluate"],
-        ["archive.read", "strategy.propose"],
+        ["pubmed.fetch", "archive.read", "strategy.propose"],
       ),
     ],
   },
