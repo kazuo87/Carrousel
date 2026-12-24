@@ -17,9 +17,6 @@ jobs:
       matrix:
         model: [gemma-4-e4b]
         part: [0/5, 1/5, 2/5, 3/5, 4/5]
-        include:
-          - { model: gemma-4-e2b, part: 0/2 }
-          - { model: gemma-4-e2b, part: 1/2 }
     runs-on: windows-latest
     timeout-minutes: 90
     env:
@@ -31,4 +28,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node test/arena/bench.mjs ${{ matrix.model }} --set controle --shard ${{ matrix.part }} --semantic
+      - run: node test/arena/bench.mjs ${{ matrix.model }} --set controle --shard ${{ matrix.part }} --back

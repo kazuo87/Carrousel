@@ -12,6 +12,7 @@ import { CostGovernor } from "../../src/genesis/governor.js";
 import { Installer } from "../../src/genesis/local/installer.js";
 import { LocalProvider } from "../../src/genesis/local/provider.js";
 import { assembleContent, complete, translateRows, writeMaster } from "../../src/genesis/local/compose.js";
+import { backRequest } from "../../src/genesis/local/writer.js";
 import { scanResources } from "../../src/genesis/resources.js";
 import { buildDossier } from "../../src/genesis/science/dossier.js";
 import { namesDrug } from "../../src/genesis/science/names.js";
@@ -80,6 +81,16 @@ for (const record of records) {
     const fr = await translateRows(master.rows, "fr", dossier, generate);
     const ar = await translateRows(fr.rows, "ar", dossier, generate);
     const final = ar.rows;
+    if (process.argv.includes("--back")) {
+      const r = await generate({
+        ...backRequest(
+          final.map((x) => x.ar),
+          "ar",
+        ),
+        task: "back-ar",
+      });
+      final.forEach((x, i) => (x.back = Object.values(r.data)[0][i]));
+    }
     const logs = [...master.log, ...fr.log, ...ar.log];
     Object.assign(row, {
       written: master.written,
