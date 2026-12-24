@@ -128,6 +128,10 @@ export const cleanSentence = (t) =>
     .replace(/\s*[[(]A\d+(?:, ?A\d+)*[\])]/g, "")
     .trim();
 
+/** Phrase qui parle du travail du modèle, pas de l'étude : « No specific results were presented in the provided evidence. » */
+const EMPTY =
+  /\b(?:provided|given|supplied|available|cited) (?:evidence|text|abstract|information|sentences)\b|\bno (?:specific )?(?:methods?|results?|findings?|details?|information) (?:were|was|are|is) (?:detailed|presented|provided|given|reported|described|available)\b/i;
+
 /** Met à plat l'article maître : chaque phrase garde sa rubrique et ses références. */
 export function flatten(master, dossier) {
   const all = dossier.assertions.map((a) => a.id);
@@ -136,7 +140,7 @@ export function flatten(master, dossier) {
     { slot: "title", text: clean(master.title).replace(/\.$/, ""), refs: all },
     { slot: "dek", text: clean(master.dek), refs: all },
     ...SECTIONS.flatMap((k) => (master[k] ?? []).map((s) => ({ slot: k, text: clean(s.text), refs: (s.refs ?? []).filter((r) => all.includes(r)) }))),
-  ].filter((s) => s.text.length > 5);
+  ].filter((s) => s.text.length > 5 && !EMPTY.test(s.text));
 }
 
 const FRENCH = /\b(?:le|la|les|des|une?|dans|chez|avec|pour|sur|est|sont|ont|été|du|par|contre|que|qui)\b/gi;

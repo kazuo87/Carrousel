@@ -331,7 +331,32 @@ test("terminologie : fautes relevées sur de vrais dossiers, dans les deux langu
   assert.ok(bad("les inhibiteurs et les ARA", "fr", "inhibitors and MRAs").includes("term-added"), "ARA n'est pas MRA");
   assert.ok(bad("patients atteints d'ICFEr", "fr", "patients with HFmrEF").includes("term-added"));
   assert.ok(bad("un IC supérieur à 95 % de 0,47", "fr", "an upper 95% CI of 0.47").includes("term-lost"));
+  // Moment et valeur : deux sens de « baseline ».
+  assert.ok(bad("administrés à la valeur de base et à 6 mois", "fr", "administered at baseline and at 6 months").includes("term-lost"));
+  assert.deepEqual(bad("administrés au début de l'étude et à 6 mois", "fr", "administered at baseline and at 6 months"), []);
+  assert.deepEqual(bad("un changement par rapport à la valeur initiale", "fr", "a change from baseline"), []);
+  assert.ok(bad("تجربة مزدوجة التعمية", "ar", "a blind, placebo trial").includes("term-added"), "« blind » n'est pas « double-blind »");
+  assert.ok(bad("urticaire chronique sévère", "fr", "chronic spontaneous urticaria").includes("term-added"));
   assert.deepEqual(bad("Le cancer reste une préoccupation majeure.", "fr", "Cancer remains a significant public health concern."), []);
+});
+
+test("phrase vide : le modèle parle de son travail, pas de l'étude", async () => {
+  const { flatten } = await import("../../src/genesis/local/writer.js");
+  const rows = flatten(
+    {
+      title: "CBD in Neurodegenerative Diseases",
+      dek: "This review examines cannabidiol.",
+      results: [
+        { text: "No specific results were presented in the provided evidence.", refs: ["A1"] },
+        { text: "No significant differences were reported between groups.", refs: ["A1"] },
+      ],
+    },
+    { assertions: [{ id: "A1" }] },
+  );
+  assert.deepEqual(
+    rows.filter((r) => r.slot === "results").map((r) => r.text),
+    ["No significant differences were reported between groups."],
+  );
 });
 
 test("titre général : réécrit une fois avec le motif exact", async () => {
