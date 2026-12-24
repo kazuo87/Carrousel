@@ -201,12 +201,18 @@ export class MissionEngine {
     // Le modèle local ne sert qu'une demande à la fois : une seconde mission attendrait en consommant son délai.
     const busy = [...this.running.values()].some((s) => s.local);
     const locals = busy ? [...this.types.values()].filter((t) => t.local).map((t) => t.type) : [];
+    // Un rang gagné par cycle attendu, jusqu'au rang 6 : l'indexation ou la surveillance des rétractations finissent
+    // toujours par passer, sans jamais devancer la collecte ni une commande de l'utilisateur.
+    const cycle = this.settings.get("intervalMinutes") / 1440;
     return this.db.tx(() => {
       const row = this.db.get(
         `SELECT m.* FROM missions m JOIN civilizations c ON c.id = m.civilization_id WHERE m.state = 'QUEUED' AND c.status = 'active'
-         AND (m.not_before IS NULL OR m.not_before <= ?) ${locals.length ? `AND m.type NOT IN (${locals.map(() => "?").join()})` : ""} ORDER BY m.priority DESC, m.created_at, m.rowid LIMIT 1`,
+         AND (m.not_before IS NULL OR m.not_before <= ?) ${locals.length ? `AND m.type NOT IN (${locals.map(() => "?").join()})` : ""} 
+         ORDER BY max(m.priority, min(6, m.priority + (julianday(?) - julianday(coalesce(m.not_before, m.created_at))) / ?)) DESC, m.created_at, m.rowid LIMIT 1`,
         at,
         ...locals,
+        at,
+        cycle,
       );
       if (!row) return null;
       const attempt = row.attempts + 1;

@@ -429,3 +429,40 @@ test("volume : le radar reste immédiat après des milliers de publications", as
   assert.ok(performance.now() - t < 700, `${Math.round(performance.now() - t)} ms`);
   await w.close();
 });
+
+test("aucune famine : une mission modeste passe après quelques cycles, une commande de l'utilisateur reste première", async () => {
+  const w = await openWorld();
+  const { engine } = w.g;
+  const make = (priority, name) => engine.create({ type: "mnemosyne.index", inputs: { pmid: name }, priority, dedupeKey: name });
+  const take = () => {
+    const m = engine.claim(w.clock.iso?.() ?? w.g.now().toISOString());
+    engine.running.delete(m.id);
+    return m.inputs.pmid;
+  };
+  make(2, "modeste");
+  // À chaque cycle, plus de travail prioritaire que le moteur ne peut en faire.
+  const order = [];
+  for (let i = 0; i < 12; i++) {
+    make(6, `a${i}`);
+    make(6, `b${i}`);
+    w.clock.at += 360_000;
+    order.push(take());
+  }
+  const rank = order.indexOf("modeste");
+  assert.ok(rank >= 1 && rank <= 6, `servie au rang ${rank} : ${order}`);
+  make(7, "collecte");
+  assert.equal(take(), "collecte", "la collecte garde son rang");
+  make(9, "commande");
+  assert.equal(take(), "commande");
+  // Reportée à plus tard, une mission n'accumule pas d'attente avant son heure.
+  engine.create({
+    type: "mnemosyne.index",
+    inputs: { pmid: "demain" },
+    priority: 2,
+    dedupeKey: "demain",
+    notBefore: new Date(w.clock.at + 3_600_000).toISOString(),
+  });
+  w.clock.at += 3_600_000;
+  assert.notEqual(take(), "demain");
+  await w.close();
+});
